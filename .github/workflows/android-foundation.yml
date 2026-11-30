@@ -73,7 +73,10 @@ jobs:
         shell: bash
         run: |
           set +e
-          ./gradlew --no-daemon --no-configuration-cache spotlessCheck detekt lint
+          # The combined lint and symbol-processing tasks can exceed the local daemon's 512 MiB metaspace.
+          ./gradlew --no-daemon \
+            "-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1024m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8" \
+            --no-configuration-cache spotlessCheck detekt lint
           status=$?
           if [ "$status" -ne 0 ]; then
             while IFS= read -r report; do
