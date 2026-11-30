@@ -6,7 +6,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,26 +22,34 @@ import com.gurbakir.mobile.checkout.CheckoutFailureCategory
 import com.gurbakir.mobile.checkout.CheckoutState
 import com.gurbakir.mobile.checkout.CheckoutStatus
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.home.localizedText
 import com.gurbakir.mobile.ui.CommerceStatePanel
 
 @Composable
-internal fun CheckoutPanel(enabled: Boolean, onCheckout: () -> Unit) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp)
-    ) {
-        Text(
-            stringResource(R.string.checkout_external_context),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Button(
-            onClick = onCheckout,
-            enabled = enabled,
-            shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth().heightIn(min = MINIMUM_TOUCH_TARGET_SIZE).testTag(CartTestTags.CHECKOUT)
+internal fun CheckoutPanel(cart: CartSummary, enabled: Boolean, offerCheckout: Boolean, onCheckout: () -> Unit) {
+    val spacing = LocalBrandSpacing.current
+    Column(Modifier.fillMaxWidth()) {
+        HorizontalDivider()
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(
+                horizontal = spacing.generousDp.dp,
+                vertical = spacing.normalDp.dp
+            )
+                .testTag(CartTestTags.TOTAL),
+            verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
         ) {
-            Text(stringResource(R.string.checkout_start))
+            CartTotalRow(stringResource(R.string.cart_estimated_total), cart.total.localizedText(), emphasized = true)
+            if (offerCheckout) {
+                Button(
+                    onClick = onCheckout,
+                    enabled = enabled,
+                    shape = MaterialTheme.shapes.small,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = MINIMUM_TOUCH_TARGET_SIZE)
+                        .testTag(CartTestTags.CHECKOUT)
+                ) {
+                    Text(stringResource(R.string.checkout_start))
+                }
+            }
         }
     }
 }
@@ -78,7 +88,7 @@ private fun CheckoutState.messageResource(): Int? = when (status) {
     CheckoutStatus.PREPARING -> R.string.checkout_preparing
 
     CheckoutStatus.PRESENTING,
-    CheckoutStatus.IN_PROGRESS -> R.string.checkout_in_progress
+    CheckoutStatus.IN_PROGRESS -> R.string.shopping_checkout_opening
 
     CheckoutStatus.CANCELLED -> R.string.checkout_cancelled
 

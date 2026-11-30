@@ -89,6 +89,7 @@ private fun Stage3EvidenceApp(screen: Stage3EvidenceScreen) {
         darkTheme = isSystemInDarkTheme()
     ) {
         ProductionAppShell(
+            storeName = GurbakirBrand.configuration.displayName,
             applicationComposition =
                 com.gurbakir.mobile.config.BuildConfigurationSource.current.applicationComposition,
             navController = navController,

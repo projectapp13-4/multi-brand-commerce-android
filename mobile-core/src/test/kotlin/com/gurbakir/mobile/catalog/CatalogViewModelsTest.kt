@@ -130,6 +130,32 @@ class CatalogViewModelsTest {
         assertEquals(listOf("fresh"), viewModel.state.value.products.map { it.handle })
     }
 
+    @Test
+    fun `restored selection retains its filters and a different menu collection starts fresh`() = runTest(dispatcher) {
+        val saved = SavedStateHandle(
+            mapOf(
+                "catalog.handle" to "one",
+                "catalog.sort" to "NEWEST",
+                "catalog.productTypes" to arrayListOf("Cup")
+            )
+        )
+        val repository = QueueCatalogRepository(ArrayDeque(listOf(CatalogPageLoad.NotFound, CatalogPageLoad.NotFound)))
+        val model = CollectionViewModel(repository, saved)
+
+        model.start("one")
+        advanceUntilIdle()
+        assertEquals(CollectionCatalogSort.NEWEST, model.state.value.sort)
+        assertEquals(setOf("Cup"), model.state.value.selectedProductTypes)
+
+        model.start("two")
+        advanceUntilIdle()
+        assertEquals("two", model.state.value.handle)
+        assertEquals(CollectionCatalogSort.COLLECTION_DEFAULT, model.state.value.sort)
+        assertTrue(model.state.value.selectedProductTypes.isEmpty())
+        assertEquals(null, saved.get<String>("catalog.sort"))
+        assertEquals(null, saved.get<ArrayList<String>>("catalog.productTypes"))
+    }
+
     private fun page(
         products: List<CatalogProductSummary>,
         cursor: Cursor?,

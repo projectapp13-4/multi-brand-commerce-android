@@ -6,10 +6,14 @@ import android.content.res.Configuration
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -85,6 +89,78 @@ class CatalogScreenTest {
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product.id), useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag(CatalogTestTags.product(product.handle)).performDeterministicClick()
         assertEquals(product.id, opened)
+    }
+
+    @Test
+    fun collectionChooserUpdatesTheMerchandiseInPlaceAndOpensItsExactProduct() {
+        val entries = listOf(category("one", "First", "First"), category("two", "Second", "Second"))
+        var page by mutableStateOf(CollectionUiState())
+        var opened = ""
+        setCatalogContent {
+            BrowseCatalogScreen(
+                CategoriesUiState.Content(entries, null),
+                page,
+                CatalogPresentation.Standard,
+                null,
+                CollectionActions({}, {}, {}, {}, {}, onOpenProduct = { opened = it }),
+                onRetryMenu = {},
+                onSelect = { handle ->
+                    page = CollectionUiState(handle = handle, products = listOf(product(handle, true, false)))
+                },
+                onOpenCart = {}
+            )
+        }
+        composeRule.onNodeWithTag(CatalogTestTags.product("one")).assertIsDisplayed()
+        composeRule.onNodeWithTag(CatalogTestTags.BROWSE_CHOOSER).performDeterministicClick()
+        composeRule.onNodeWithTag(CatalogTestTags.category("one")).assertIsSelected()
+        composeRule.onNodeWithTag(CatalogTestTags.category("two")).performDeterministicClick()
+        composeRule.onNodeWithTag(CatalogTestTags.CATEGORIES_ROOT).assertIsDisplayed()
+        composeRule.onNodeWithTag(CatalogTestTags.product("one")).assertDoesNotExist()
+        composeRule.onNodeWithTag(CatalogTestTags.product("two")).performDeterministicClick()
+        assertEquals("gid://shopify/Product/two", opened)
+    }
+
+    @Test
+    fun enlargedGalleryChooserStartsOnConfiguredFeatureAndRetainsTheSelectedChild() {
+        val parent = category("parent", "Collection group", "Group")
+        val label = "A long collection name with enough words to wrap onto multiple lines at enlarged text"
+        val child = category("child", label, label).copy(depth = 1, parentStableId = parent.stableId)
+        val entries = listOf(category("all", "All", "All"), parent, child)
+        val gallery = CatalogPresentation.Gallery(
+            "parent",
+            "all",
+            CatalogGalleryCopy(
+                screenTitle = R.string.categories_title,
+                introKicker = R.string.gallery_featured,
+                introTitle = R.string.storefront_choose_collection,
+                introBody = R.string.home_browse_categories,
+                continuationTitle = R.string.home_view_all_collections,
+                childrenTitle = R.string.categories_title
+            )
+        )
+        setCatalogContent(fontScale = 2f) {
+            BrowseCatalogScreen(
+                CategoriesUiState.Content(entries, null),
+                CollectionUiState(),
+                gallery,
+                null,
+                CollectionActions({}, {}, {}, {}, {}),
+                onRetryMenu = {},
+                onSelect = {},
+                onOpenCart = {}
+            )
+        }
+        composeRule.onNodeWithTag(CatalogTestTags.BROWSE_CHOOSER).performDeterministicClick()
+        composeRule.onNodeWithTag(CatalogTestTags.category("parent")).assertIsSelected()
+        composeRule.onNodeWithTag(CatalogTestTags.category("child")).performDeterministicClick()
+        composeRule.onNodeWithTag(CatalogTestTags.BROWSE_CHOOSER).performDeterministicClick()
+        composeRule.onNodeWithTag(CatalogTestTags.category("child")).assertIsSelected().assertIsDisplayed()
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag(CatalogTestTags.categoryLabel("child"), useUnmergedTree = true)
+            .assertTextEquals(label)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertTrue(layouts.single().lineCount > 1)
+        assertTrue(!layouts.single().hasVisualOverflow)
     }
 
     @Test
@@ -270,8 +346,8 @@ class CatalogScreenTest {
                 .boundsInRoot
         val minimumTouchTarget = 48f * context.resources.displayMetrics.density
         assertTrue(
-            "Catalog media must preserve imagery in a compact square frame",
-            abs(mediaBounds.height / mediaBounds.width - 1f) < 0.03f
+            "Catalog photos use a portrait four-by-five frame",
+            abs(mediaBounds.height / mediaBounds.width - 1.25f) < 0.03f
         )
         assertTrue("Product title must precede price", titleBounds.top < priceBounds.top)
         assertTrue("Price must precede availability", priceBounds.top < availabilityBounds.top)
@@ -313,7 +389,7 @@ class CatalogScreenTest {
     }
 
     @Test
-    fun normalAvailabilityIsSilentAndLongTileTitlesKeepTwoLinesWithFullAccessibleText() {
+    fun normalAvailabilityIsSilentAndCompactTileTitlesShowThreeLinesWithFullAccessibleText() {
         val title =
             "A deliberately long product title that remains available to accessibility while scanning a compact grid"
         val available = product("available", available = true, ranged = false).copy(title = title)
@@ -336,7 +412,27 @@ class CatalogScreenTest {
         titleNode.assertTextEquals(title)
         val layouts = mutableListOf<TextLayoutResult>()
         titleNode.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-        assertEquals(2, layouts.single().lineCount)
+        assertEquals(3, layouts.single().lineCount)
+    }
+
+    @Test
+    fun largeTextTileExposesEntireTitleAboveItsPrice() {
+        val title = "A deliberately long product title that wraps through every word in the shopper’s larger text"
+        val product = product("large-text", available = true, ranged = false).copy(title = title)
+        setCatalogContent(fontScale = 2f) {
+            CollectionScreen(
+                state = CollectionUiState(handle = "test", title = "Collection", products = listOf(product)),
+                actions = CollectionActions({}, {}, {}, {}, {})
+            )
+        }
+        composeRule.onNodeWithTag(CatalogTestTags.COLLECTION_GRID).performScrollToIndex(1)
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithTag(CatalogTestTags.productTitle(product.handle), useUnmergedTree = true)
+            .assertTextEquals(title).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        val layout = layouts.single()
+        assertTrue(layout.lineCount > 3)
+        assertTrue(!layout.isLineEllipsized(layout.lineCount - 1))
+        assertEquals(title.length, layout.getLineEnd(layout.lineCount - 1))
     }
 
     @Test

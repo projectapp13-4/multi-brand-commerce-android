@@ -10,6 +10,7 @@ rights were not affirmatively established.
 
 | Path | Material | Disposition | Required evidence or action |
 |---|---|---|---|
+| `foundation/src/main/res/font/barlow*.ttf` | Unmodified Barlow Regular, Medium, SemiBold and Barlow Condensed SemiBold | `third-party OFL-1.1` | Google Fonts revision `5026800714d07231937d92eb4cceabf06e05d74e`, directories `ofl/barlow` and `ofl/barlowcondensed`. Both families carry the same notice in `foundation/src/main/assets/licenses/barlow/OFL.txt`. |
 | `apps/tumiart/src/main/res/drawable/ic_tumiart_launcher.xml` | Original geometric picture-frame placeholder | `publishable under Apache-2.0` | Project-authored for the development scaffold; not a merchant logo or artwork. Website images and reference-board assets remain excluded |
 | `apps/tumiart/src/main/res/font/karla_*.ttf` | Unmodified upstream Karla 2.004, weights 400/500/600 | `third-party OFL-1.1` | Exact sources, hashes and Turkish coverage in [font provenance](docs/multi-brand/TUMIART-FONT-PROVENANCE.md); retain `res/raw/karla_ofl.txt` in repository and APK |
 | `apps/tumiart/src/main/res/font/newsreader_regular.ttf` | Unmodified upstream Newsreader 16pt 1.003, weight 400 | `third-party OFL-1.1` | Exact source, hash and Turkish coverage in [font provenance](docs/multi-brand/TUMIART-FONT-PROVENANCE.md); retain `res/raw/newsreader_ofl.txt` in repository and APK |

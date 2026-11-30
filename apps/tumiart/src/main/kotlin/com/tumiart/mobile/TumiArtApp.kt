@@ -72,8 +72,7 @@ fun TumiArtApp() {
         fontFamilies = TumiArtFontFamilies,
         catalogPresentation = TumiArtConfiguration.catalog.presentation,
         productPresentation = TumiArtConfiguration.productPresentation,
-        homePresentation = TumiArtConfiguration.homePresentation,
-        primaryNavigationPresentation = TumiArtConfiguration.primaryNavigationPresentation
+        homePresentation = TumiArtConfiguration.homePresentation
     )
 }
 

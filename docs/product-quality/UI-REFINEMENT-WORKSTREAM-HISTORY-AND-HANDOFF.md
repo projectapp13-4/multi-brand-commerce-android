@@ -1,5 +1,9 @@
 # Gürbakır Android — UI/Product Refinement Workstream History, Decisions, Evidence, and Handoff
 
+For the current cross-brand shopping experience and its Android review procedure,
+see the [shared storefront](SHARED-STOREFRONT.md). This handoff records the
+August workstream and the owner's decisions at that point.
+
 **Document status:** Master historical narrative + current workstream handoff
 **Last updated:** 2026-08-30
 **Primary audience:** Project owner, future ChatGPT/Codex sessions, maintainers reviewing UI/product decisions

@@ -6,19 +6,15 @@ package com.gurbakir.mobile.account
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -30,15 +26,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -54,6 +49,7 @@ import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.centeredDestinationContent
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.ui.withDestinationSpacing
+import kotlinx.coroutines.launch
 
 data class AccountActions(
     val onSignIn: () -> Unit,
@@ -89,7 +85,7 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
         title = stringResource(R.string.account_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.testTag(AccountTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        titleAlignment = DestinationTitleAlignment.START
     ) { padding ->
         LazyColumn(
             modifier =
@@ -112,67 +108,31 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
                 item { AccountFeedback(state = state, actions = actions) }
             }
 
-            when {
-                state.summary != null -> {
-                    item { AccountIdentitySummary(state.summary) }
-                    item {
-                        AccountCustomerTasks(
-                            actions = actions,
-                            enabled = !state.busy
-                        )
-                    }
-                    item {
-                        AccountSupportAndPrivacy(
-                            actions = actions,
-                            authenticated = true,
-                            sessionActionsEnabled = state.canUseSessionActions,
-                            localDataExpanded = localDataExpanded,
-                            onLocalDataExpandedChanged = { localDataExpanded = it }
-                        )
-                    }
-                    item {
-                        AccountSignOutAction(
-                            enabled = state.canUseSessionActions,
-                            onLogout = actions.onLogout
-                        )
+            val showServices = state.summary != null || state.sessionRetained ||
+                state.phase !in setOf(AccountPhase.RESTORING, AccountPhase.LOGGING_OUT)
+            if (state.summary != null) {
+                item { AccountIdentitySummary(state.summary, !state.busy, actions.onProfile) }
+            } else if (!state.sessionRetained && showServices && !state.retryable) {
+                item {
+                    AccountSignInCard(state, actions, signInFocusRequester, signInDetailsExpanded) {
+                        signInDetailsExpanded = it
                     }
                 }
-
-                state.sessionRetained -> {
-                    item {
-                        AccountSupportAndPrivacy(
-                            actions = actions,
-                            authenticated = false,
-                            sessionActionsEnabled = false,
-                            localDataExpanded = localDataExpanded,
-                            onLocalDataExpandedChanged = { localDataExpanded = it }
-                        )
-                    }
-                    item {
-                        AccountSignOutAction(enabled = state.canUseSessionActions, onLogout = actions.onLogout)
-                    }
+            }
+            if (showServices) {
+                item { AccountShoppingShortcuts(actions, state.summary != null, !state.busy) }
+                item {
+                    AccountSupportAndPrivacy(
+                        actions = actions,
+                        authenticated = state.summary != null,
+                        sessionActionsEnabled = state.canUseSessionActions,
+                        localDataExpanded = localDataExpanded,
+                        onLocalDataExpandedChanged = { localDataExpanded = it }
+                    )
                 }
-
-                state.phase != AccountPhase.RESTORING && state.phase != AccountPhase.LOGGING_OUT -> {
-                    item {
-                        AccountSignInCard(
-                            state = state,
-                            actions = actions,
-                            signInFocusRequester = signInFocusRequester,
-                            detailsExpanded = signInDetailsExpanded,
-                            onDetailsExpandedChanged = { signInDetailsExpanded = it }
-                        )
-                    }
-                    item {
-                        AccountSupportAndPrivacy(
-                            actions = actions,
-                            authenticated = false,
-                            sessionActionsEnabled = false,
-                            localDataExpanded = localDataExpanded,
-                            onLocalDataExpandedChanged = { localDataExpanded = it }
-                        )
-                    }
-                }
+            }
+            if (state.sessionRetained || state.summary != null) {
+                item { AccountSignOutAction(state.canUseSessionActions, actions.onLogout) }
             }
         }
     }
@@ -198,32 +158,25 @@ private fun AccountProgress(phase: AccountPhase) {
 }
 
 @Composable
-private fun AccountIdentitySummary(summary: AccountSummary) {
+private fun AccountIdentitySummary(summary: AccountSummary, enabled: Boolean, onProfile: () -> Unit) {
     val spacing = LocalBrandSpacing.current
-    Row(
+    Column(
         modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.SUMMARY),
-        horizontalArrangement = Arrangement.spacedBy(spacing.generousDp.dp),
-        verticalAlignment = Alignment.CenterVertically
+        verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            shape = CircleShape
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_nav_account),
-                contentDescription = null,
-                modifier = Modifier.padding(spacing.normalDp.dp).size(20.dp)
-            )
-        }
         Text(
-            text = summary.displayName,
-            style = MaterialTheme.typography.titleMedium,
-            modifier =
-                Modifier.weight(1f)
-                    .semantics { heading() }
-                    .testTag(AccountTestTags.DISPLAY_NAME)
+            stringResource(R.string.shopping_account_identity),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Text(
+            summary.displayName,
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() }.testTag(AccountTestTags.DISPLAY_NAME)
+        )
+        TextButton(onClick = onProfile, enabled = enabled, modifier = Modifier.testTag(AccountTestTags.PROFILE)) {
+            Text(stringResource(R.string.shopping_profile_edit))
+        }
     }
 }
 
@@ -290,83 +243,43 @@ private fun AccountSignInCard(
     onDetailsExpandedChanged: (Boolean) -> Unit
 ) {
     val spacing = LocalBrandSpacing.current
-    Card(
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(spacing.generousDp.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
+        Text(
+            stringResource(R.string.shopping_account_welcome),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.semantics { heading() }
+        )
+        Text(
+            stringResource(R.string.shopping_signin_intro),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Button(
+            onClick = actions.onSignIn,
+            enabled = state.canSignIn,
+            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().focusRequester(signInFocusRequester).focusable()
+                .testTag(AccountTestTags.SIGN_IN)
         ) {
-            Text(
-                text = stringResource(R.string.account_sign_in_heading),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.account_signed_out_benefit),
-                style = MaterialTheme.typography.bodyMedium
-            )
-            if (!state.retryable) {
-                Button(
-                    onClick = actions.onSignIn,
-                    enabled = state.canSignIn,
-                    shape = MaterialTheme.shapes.small,
-                    modifier =
-                        Modifier.fillMaxWidth()
-                            .focusRequester(signInFocusRequester)
-                            .focusable()
-                            .testTag(AccountTestTags.SIGN_IN)
-                ) {
-                    Text(stringResource(R.string.account_sign_in))
-                }
-            }
-            DisclosureButton(
-                expanded = detailsExpanded,
-                showLabel = R.string.account_sign_in_details,
-                hideLabel = R.string.account_sign_in_details_hide,
-                testTag = AccountTestTags.SIGN_IN_DETAILS,
-                onExpandedChanged = onDetailsExpandedChanged
-            )
-            if (detailsExpanded) {
-                Text(
-                    text = stringResource(R.string.account_hosted_sign_in_explanation),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag(AccountTestTags.SIGN_IN_DETAILS_PANEL)
-                )
-            }
+            Text(stringResource(R.string.account_sign_in))
         }
-    }
-}
-
-@Composable
-private fun AccountCustomerTasks(actions: AccountActions, enabled: Boolean) {
-    Column(modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.CUSTOMER_TASKS)) {
-        AccountSectionHeading(R.string.account_customer_tasks_heading)
-        AccountMenuRow(
-            title = stringResource(R.string.account_manage_orders),
-            iconResource = R.drawable.ic_account_orders,
-            enabled = enabled,
-            testTag = AccountTestTags.ORDERS,
-            onClick = actions.onOrders
+        DisclosureButton(
+            expanded = detailsExpanded,
+            showLabel = R.string.account_sign_in_details,
+            hideLabel = R.string.account_sign_in_details_hide,
+            testTag = AccountTestTags.SIGN_IN_DETAILS,
+            onExpandedChanged = onDetailsExpandedChanged
         )
-        AccountDivider()
-        AccountMenuRow(
-            title = stringResource(R.string.profile_title),
-            iconResource = R.drawable.ic_nav_account,
-            enabled = enabled,
-            testTag = AccountTestTags.PROFILE,
-            onClick = actions.onProfile
-        )
-        AccountDivider()
-        AccountMenuRow(
-            title = stringResource(R.string.account_manage_addresses),
-            iconResource = R.drawable.ic_account_address,
-            enabled = enabled,
-            testTag = AccountTestTags.ADDRESSES,
-            onClick = actions.onAddresses
-        )
+        if (detailsExpanded) {
+            Text(
+                text = stringResource(R.string.account_hosted_sign_in_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag(AccountTestTags.SIGN_IN_DETAILS_PANEL)
+            )
+        }
     }
 }
 
@@ -379,45 +292,77 @@ private fun AccountSupportAndPrivacy(
     localDataExpanded: Boolean,
     onLocalDataExpandedChanged: (Boolean) -> Unit
 ) {
-    val expandedDescription = stringResource(R.string.state_expanded)
-    val collapsedDescription = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth()) {
-        AccountSectionHeading(R.string.account_support_privacy_heading)
+        AccountSectionHeading(R.string.shopping_account_service)
         AccountMenuRow(
             title = stringResource(R.string.legal_support_title),
             iconResource = R.drawable.ic_account_help,
             testTag = AccountTestTags.LEGAL_SUPPORT,
             onClick = actions.onLegalSupport
         )
-        AccountDivider()
-        Column(modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.LOCAL_DATA)) {
+        actions.onSearchHistory?.let { onClick ->
+            AccountDivider()
             AccountMenuRow(
-                title = stringResource(R.string.account_local_data_heading),
-                iconResource = R.drawable.ic_account_device,
-                trailingIconResource = R.drawable.ic_expand_more,
-                trailingIconRotationDegrees = if (localDataExpanded) 180f else 0f,
-                modifier =
-                    Modifier.semantics {
-                        stateDescription =
-                            if (localDataExpanded) {
-                                expandedDescription
-                            } else {
-                                collapsedDescription
-                            }
-                    },
-                testTag = AccountTestTags.LOCAL_DATA_DISCLOSURE,
-                onClick = { onLocalDataExpandedChanged(!localDataExpanded) }
+                title = stringResource(R.string.account_manage_search_history),
+                iconResource = R.drawable.ic_nav_search,
+                testTag = AccountTestTags.SEARCH_HISTORY,
+                onClick = onClick
             )
-            if (localDataExpanded) {
-                LocalDataPanel(actions)
-            }
         }
+        AccountDivider()
+        AccountDeviceDataDisclosure(actions, localDataExpanded, onLocalDataExpandedChanged)
         if (authenticated) {
             AccountDivider()
             AccountDeletionButton(
                 enabled = sessionActionsEnabled,
                 onAccountDeletion = actions.onAccountDeletion
             )
+        }
+    }
+}
+
+@Composable
+private fun AccountDeviceDataDisclosure(
+    actions: AccountActions,
+    localDataExpanded: Boolean,
+    onLocalDataExpandedChanged: (Boolean) -> Unit
+) {
+    val privacySection = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    val expandedDescription = stringResource(R.string.state_expanded)
+    val collapsedDescription = stringResource(R.string.state_collapsed)
+    Column(
+        modifier = Modifier.fillMaxWidth().bringIntoViewRequester(
+            privacySection
+        ).testTag(AccountTestTags.LOCAL_DATA)
+    ) {
+        AccountMenuRow(
+            title = stringResource(R.string.shopping_device_privacy),
+            iconResource = R.drawable.ic_account_device,
+            trailingIconResource = R.drawable.ic_expand_more,
+            trailingIconRotationDegrees = if (localDataExpanded) 180f else 0f,
+            modifier =
+                Modifier.semantics {
+                    stateDescription =
+                        if (localDataExpanded) {
+                            expandedDescription
+                        } else {
+                            collapsedDescription
+                        }
+                },
+            testTag = AccountTestTags.LOCAL_DATA_DISCLOSURE,
+            onClick = {
+                onLocalDataExpandedChanged(!localDataExpanded)
+                if (!localDataExpanded) {
+                    scope.launch {
+                        withFrameNanos { }
+                        privacySection.bringIntoView()
+                    }
+                }
+            }
+        )
+        if (localDataExpanded) {
+            LocalDataPanel(actions)
         }
     }
 }
@@ -451,28 +396,6 @@ private fun LocalDataPanel(actions: AccountActions) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        actions.onSearchHistory?.let { onClick ->
-            AccountMenuRow(
-                title = stringResource(R.string.account_manage_search_history),
-                iconResource = R.drawable.ic_nav_search,
-                testTag = AccountTestTags.SEARCH_HISTORY,
-                onClick = onClick
-            )
-        }
-        actions.onWishlist?.let { onClick ->
-            AccountMenuRow(
-                title = stringResource(R.string.account_manage_wishlist),
-                iconResource = R.drawable.ic_nav_wishlist,
-                testTag = AccountTestTags.WISHLIST,
-                onClick = onClick
-            )
-        }
-        AccountMenuRow(
-            title = stringResource(R.string.account_manage_cart),
-            iconResource = R.drawable.ic_account_cart,
-            testTag = AccountTestTags.CART,
-            onClick = actions.onCart
-        )
     }
 }
 
@@ -495,8 +418,8 @@ private fun AccountSectionHeading(titleResource: Int) {
     val spacing = LocalBrandSpacing.current
     Text(
         text = stringResource(titleResource),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier =
             Modifier.fillMaxWidth()
                 .padding(bottom = spacing.normalDp.dp)

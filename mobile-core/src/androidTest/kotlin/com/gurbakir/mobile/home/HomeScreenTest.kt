@@ -15,6 +15,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasTestTag
@@ -23,11 +24,15 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.gurbakir.mobile.CoreTestTheme
 import com.gurbakir.mobile.captureReviewScreenshot
+import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.localization.effectiveForegroundLocale
 import com.gurbakir.mobile.navigateProduct
 import com.gurbakir.mobile.navigation.CollectionRoute
 import com.gurbakir.mobile.performDeterministicClick
@@ -215,7 +220,8 @@ class HomeScreenTest {
         composeRule.setContent { CoreTestTheme { HomeScreen(state, "Test", actions) } }
         states.forEach { next ->
             composeRule.runOnIdle { state = next }
-            composeRule.onNodeWithTag(HomeTestTags.LEGAL_SUPPORT).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.LEGAL_SUPPORT))
+            composeRule.onNodeWithTag(HomeTestTags.LEGAL_SUPPORT).assertIsDisplayed()
         }
     }
 
@@ -232,7 +238,11 @@ class HomeScreenTest {
             )
         )
 
-        composeRule.onNodeWithTag(HomeTestTags.collection(COLLECTION_GID)).performScrollTo().performDeterministicClick()
+        composeRule.onNodeWithTag(
+            HomeTestTags.CONTENT
+        ).performScrollToNode(hasTestTag(HomeTestTags.collection(COLLECTION_GID)))
+        composeRule.onNodeWithTag(HomeTestTags.collection(COLLECTION_GID)).performDeterministicClick()
+        composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.FEATURED_CARD))
         composeRule.onNodeWithTag(HomeTestTags.FEATURED_CARD).performScrollTo().performDeterministicClick()
         assertEquals("current-collection-handle", collection)
         assertEquals(PRODUCT_GID, product)
@@ -280,6 +290,36 @@ class HomeScreenTest {
 
         composeRule.onNodeWithTag(HomeTestTags.videoPlay(section.stableId)).performScrollTo().assertIsDisplayed()
         composeRule.runOnIdle { assertEquals(null, coordinator.session(section).currentAttempt) }
+    }
+
+    @Test
+    fun mixedHomeLeadsWithMerchandiseAndOpensAnIndependentEditorialFeed() {
+        val video = videoSection()
+        val coordinator = HomePlaybackCoordinator(StorefrontMediaPolicy("example.com"), HomePlaybackClock { 0 })
+        setHome(
+            presentationState(sections = listOf(video, collectionSection(), productSection())),
+            HomeActions(refreshContent = {}, playbackCoordinator = coordinator)
+        )
+
+        composeRule.onNodeWithTag(HomeTestTags.FEATURED_CARD).assertIsDisplayed()
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        val money = formatHomeMoney(
+            productSection().item.summary.price,
+            effectiveForegroundLocale(resources.configuration)
+        )
+        composeRule.onNodeWithTag(HomeTestTags.FEATURED_PRICE, useUnmergedTree = true)
+            .assertTextEquals(resources.getString(R.string.gallery_home_price_from, money))
+        composeRule.onNodeWithTag(HomeTestTags.videoPlay(video.stableId)).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.STORIES))
+        val entry = composeRule.onNodeWithTag(HomeTestTags.STORIES)
+        val entryTop = entry.fetchSemanticsNode().boundsInRoot.top
+        entry.performDeterministicClick()
+        composeRule.onNodeWithTag(HomeTestTags.FEATURED_CARD).assertDoesNotExist()
+        composeRule.onNodeWithTag(HomeTestTags.videoPlay(video.stableId)).performScrollTo().assertIsDisplayed()
+        composeRule.runOnIdle { assertEquals(null, coordinator.session(video).currentAttempt) }
+        composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.STORIES_BACK))
+        composeRule.onNodeWithTag(HomeTestTags.STORIES_BACK).performDeterministicClick()
+        assertEquals(entryTop, entry.fetchSemanticsNode().boundsInRoot.top, 1f)
     }
 
     private fun setHome(state: HomeUiState, actions: HomeActions) {

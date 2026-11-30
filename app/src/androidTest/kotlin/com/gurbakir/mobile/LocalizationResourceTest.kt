@@ -56,8 +56,8 @@ class LocalizationResourceTest {
                 R.string.address_empty_message to "Shopify hesabınıza ilk Türkiye adresinizi ekleyebilirsiniz.",
                 R.string.address_unsupported_country to
                     "Bu adres Türkiye dışında. Düzenlenemez veya varsayılan yapılamaz.",
-                R.string.address_create_heading to "Türkiye adresi ekleyin",
-                R.string.address_edit_heading to "Türkiye adresini düzenleyin",
+                R.string.address_create_title to "Yeni adres",
+                R.string.address_edit_title to "Adresi düzenle",
                 R.string.address_country_value to "Ülke: Türkiye (TR)",
                 R.string.address_phone to "Telefon, E.164: +90… (isteğe bağlı)",
                 R.string.address_error_phone to
@@ -89,8 +89,8 @@ class LocalizationResourceTest {
                 R.string.address_empty_message to "You can add your first Turkey address to your Shopify account.",
                 R.string.address_unsupported_country to
                     "This address is outside Turkey. It cannot be edited or made the default.",
-                R.string.address_create_heading to "Add a Turkey address",
-                R.string.address_edit_heading to "Edit the Turkey address",
+                R.string.address_create_title to "New address",
+                R.string.address_edit_title to "Edit address",
                 R.string.address_country_value to "Country: Turkey (TR)",
                 R.string.address_phone to "Phone, E.164: +90… (optional)",
                 R.string.address_error_phone to

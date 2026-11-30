@@ -15,6 +15,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
@@ -44,6 +45,7 @@ class AccountScreenTest {
             actions().copy(onLogout = { logout++ }, onRetry = { retry++ })
         )
 
+        composeRule.onNodeWithTag(AccountTestTags.CONTENT).performScrollToNode(hasTestTag(AccountTestTags.LOGOUT))
         composeRule.onNodeWithTag(AccountTestTags.LOGOUT).performScrollTo().performDeterministicClick()
         assertEquals(1, logout)
         composeRule.onNodeWithTag(AccountTestTags.RETRY).performScrollTo().performDeterministicClick()
@@ -94,19 +96,25 @@ class AccountScreenTest {
                 onWishlist = if (wishlist) ({ wishlistCalls += 1 }) else null
             )
         )
-        composeRule.onNodeWithTag(AccountTestTags.LOCAL_DATA_DISCLOSURE).performScrollTo().performDeterministicClick()
-        if (search) {
-            composeRule.onNodeWithTag(AccountTestTags.SEARCH_HISTORY).performScrollTo().performDeterministicClick()
-        } else {
-            composeRule.onNodeWithTag(AccountTestTags.SEARCH_HISTORY, useUnmergedTree = true).assertDoesNotExist()
-        }
+        composeRule.onNodeWithTag(AccountTestTags.CART).assertHasClickAction()
         if (wishlist) {
             composeRule.onNodeWithTag(AccountTestTags.WISHLIST).performScrollTo().performDeterministicClick()
         } else {
             composeRule.onNodeWithTag(AccountTestTags.WISHLIST, useUnmergedTree = true).assertDoesNotExist()
         }
-        composeRule.onAllNodesWithText(explanation, substring = false).assertCountEquals(1)
-        composeRule.onNodeWithTag(AccountTestTags.CART).performScrollTo().assertHasClickAction()
+        if (search) {
+            composeRule.onNodeWithTag(
+                AccountTestTags.CONTENT
+            ).performScrollToNode(hasTestTag(AccountTestTags.SEARCH_HISTORY))
+            composeRule.onNodeWithTag(AccountTestTags.SEARCH_HISTORY).performDeterministicClick()
+        } else {
+            composeRule.onNodeWithTag(AccountTestTags.SEARCH_HISTORY, useUnmergedTree = true).assertDoesNotExist()
+        }
+        composeRule.onNodeWithTag(
+            AccountTestTags.CONTENT
+        ).performScrollToNode(hasTestTag(AccountTestTags.LOCAL_DATA_DISCLOSURE))
+        composeRule.onNodeWithTag(AccountTestTags.LOCAL_DATA_DISCLOSURE).performDeterministicClick()
+        composeRule.onNodeWithText(explanation).performScrollTo().assertIsDisplayed()
         assertEquals(if (search) 1 else 0, searchCalls)
         assertEquals(if (wishlist) 1 else 0, wishlistCalls)
     }
@@ -183,13 +191,16 @@ class AccountScreenTest {
         val orderTop = composeRule.onNodeWithTag(AccountTestTags.ORDERS).fetchSemanticsNode().boundsInRoot.top
         val profileTop = composeRule.onNodeWithTag(AccountTestTags.PROFILE).fetchSemanticsNode().boundsInRoot.top
         val addressTop = composeRule.onNodeWithTag(AccountTestTags.ADDRESSES).fetchSemanticsNode().boundsInRoot.top
-        assertTrue(orderTop < profileTop && profileTop < addressTop)
+        assertTrue(profileTop < orderTop && orderTop <= addressTop)
         composeRule.onNodeWithTag(AccountTestTags.ORDERS).performDeterministicClick()
         composeRule.onNodeWithTag(AccountTestTags.PROFILE).performDeterministicClick()
         composeRule.onNodeWithTag(AccountTestTags.ADDRESSES).performDeterministicClick()
         composeRule.onAllNodesWithTag(AccountTestTags.SESSION_SETTINGS).assertCountEquals(0)
         composeRule.onAllNodesWithTag(AccountTestTags.SESSION_PANEL).assertCountEquals(0)
         composeRule.onAllNodesWithTag(AccountTestTags.REFRESH).assertCountEquals(0)
+        composeRule.onNodeWithTag(
+            AccountTestTags.CONTENT
+        ).performScrollToNode(hasTestTag(AccountTestTags.ACCOUNT_DELETION))
         composeRule
             .onNodeWithTag(AccountTestTags.ACCOUNT_DELETION)
             .performScrollTo()

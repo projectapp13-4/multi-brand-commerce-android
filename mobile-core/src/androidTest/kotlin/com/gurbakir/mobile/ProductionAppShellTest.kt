@@ -10,9 +10,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,10 +24,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gurbakir.foundation.config.PrimaryNavigationDestination
 import com.gurbakir.mobile.CoreTestTheme
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.navigation.CollectionRoute
-import com.gurbakir.mobile.ui.navigationIconTestTag
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -59,7 +59,7 @@ class ProductionAppShellTest {
     }
 
     @Test
-    fun largeTextKeepsHiddenNavigationLabelsAccessibleAndRoutesAvailable() {
+    fun largeTextKeepsVisibleNavigationLabelsAndRoutesAvailable() {
         composeRule.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, 1.5f)) {
@@ -68,12 +68,32 @@ class ProductionAppShellTest {
         }
 
         val categoriesLabel =
-            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.categories_title)
-        composeRule.onNodeWithTag(
-            navigationIconTestTag(ProductionTestTags.PRIMARY_CATEGORIES, selected = false),
-            useUnmergedTree = true
-        ).assertContentDescriptionEquals(categoriesLabel)
+            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.primary_catalog)
+        composeRule.onNodeWithTag("${ProductionTestTags.PRIMARY_CATEGORIES}-label", useUnmergedTree = true)
+            .assertTextEquals(categoriesLabel)
         selectDestination(ProductionTestTags.PRIMARY_CATEGORIES, TEST_CATEGORIES)
+    }
+
+    @Test
+    fun systemBackFromFinderReturnsToTheCollectionItWasOpenedFrom() {
+        lateinit var navController: NavHostController
+        composeRule.setContent { ProductionShellTestContent { navController = it } }
+        selectDestination(ProductionTestTags.PRIMARY_CATEGORIES, TEST_CATEGORIES)
+        selectDestination(ProductionTestTags.PRIMARY_SEARCH, TEST_SEARCH)
+        composeRule.runOnIdle { navController.popBackStack() }
+        assertSelectedDestination(ProductionTestTags.PRIMARY_CATEGORIES, TEST_CATEGORIES)
+    }
+
+    @Test
+    fun browseShortcutInSearchReopensTheUnderlyingCollectionsTab() {
+        lateinit var navController: NavHostController
+        composeRule.setContent { ProductionShellTestContent { navController = it } }
+        selectDestination(ProductionTestTags.PRIMARY_CATEGORIES, TEST_CATEGORIES)
+        selectDestination(ProductionTestTags.PRIMARY_SEARCH, TEST_SEARCH)
+        composeRule.runOnIdle {
+            navController.navigatePrimary(PrimaryNavigationDestination.CATEGORIES, capabilityComposition())
+        }
+        assertSelectedDestination(ProductionTestTags.PRIMARY_CATEGORIES, TEST_CATEGORIES)
     }
 
     private fun selectDestination(itemTag: String, contentTag: String) {

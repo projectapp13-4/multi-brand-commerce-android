@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="storefront_view_product">Ürünü incele</string>
+    <string name="storefront_view_collection">Koleksiyonu incele</string>
+    <string name="storefront_stories">Hikâyeler</string>
+    <string name="storefront_return_to_shop">Alışverişe dön</string>
+    <string name="storefront_change_collection">Koleksiyon değiştir</string>
+    <string name="storefront_choose_collection">Koleksiyon seçin</string>
+    <string name="storefront_slow_loading_body">Bu sayfa yüklenirken koleksiyonlara göz atabilirsiniz.</string>
+</resources>

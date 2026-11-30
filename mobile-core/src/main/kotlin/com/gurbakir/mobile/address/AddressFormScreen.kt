@@ -109,16 +109,6 @@ private fun AddressFormContent(state: AddressFormUiState, actions: AddressFormAc
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        item {
-            Text(
-                text =
-                    stringResource(
-                        if (state.isCreate) R.string.address_create_heading else R.string.address_edit_heading
-                    ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
         item { Text(stringResource(R.string.address_form_explanation), style = MaterialTheme.typography.bodyMedium) }
         item {
             Text(
@@ -174,7 +164,7 @@ private fun LazyListScope.addressFormBodyItems(
         if (state.isCreate) {
             item { MakeDefaultControl(state, actions.onMakeDefaultChanged) }
         }
-        item { Text(stringResource(R.string.address_unsaved_explanation)) }
+        item { Text(stringResource(R.string.shopping_address_unsaved), style = MaterialTheme.typography.bodySmall) }
         item {
             val focusManager = LocalFocusManager.current
             Button(
@@ -397,7 +387,7 @@ internal val ADDRESS_FORM_FIELDS =
         CustomerAddressField.PHONE
     )
 
-private const val ADDRESS_FORM_HEADER_ITEM_COUNT = 3
+private const val ADDRESS_FORM_HEADER_ITEM_COUNT = 2
 
 object AddressFormTestTags {
     const val ROOT = "address-form-root"

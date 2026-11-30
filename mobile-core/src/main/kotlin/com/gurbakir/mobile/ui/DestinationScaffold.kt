@@ -3,6 +3,7 @@
 
 package com.gurbakir.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
@@ -24,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -42,6 +46,8 @@ enum class DestinationLevel {
     PRIMARY,
     SECONDARY
 }
+
+internal val LocalStorefrontHeader = staticCompositionLocalOf { false }
 
 enum class DestinationTitleAlignment {
     START,
@@ -76,10 +82,13 @@ fun DestinationScaffold(
         "Secondary destinations must retain their Up action."
     }
     Scaffold(
-        modifier = modifier.fillMaxSize().semantics { paneTitle = title },
+        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.navigationBars).semantics { paneTitle = title },
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
-            if (topBar != DestinationTopBar.NONE) {
+            if (topBar != DestinationTopBar.NONE &&
+                (level == DestinationLevel.SECONDARY || !LocalStorefrontHeader.current)
+            ) {
                 val titleContent: @Composable () -> Unit = {
                     if (topBar == DestinationTopBar.TITLE) {
                         Text(

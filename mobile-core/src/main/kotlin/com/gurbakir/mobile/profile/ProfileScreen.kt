@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -103,14 +102,6 @@ private fun ProfileScreenContent(
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.profile_heading),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        item { Text(stringResource(R.string.profile_scope_explanation), style = MaterialTheme.typography.bodyMedium) }
         if (state.busy) {
             item {
                 LinearProgressIndicator(

@@ -10,6 +10,7 @@ import com.gurbakir.storefront.Cursor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -80,8 +81,15 @@ constructor(
 
     fun start(handle: String) {
         if (_state.value.handle == handle) return
+        val previousHandle = savedStateHandle.get<String>(KEY_HANDLE)
+        if (previousHandle != null && previousHandle != handle) {
+            savedStateHandle.remove<String>(KEY_SORT)
+            savedStateHandle.remove<ArrayList<String>>(KEY_PRODUCT_TYPES)
+            _state.value = CollectionUiState(handle = handle)
+        } else {
+            _state.value = _state.value.copy(handle = handle)
+        }
         savedStateHandle[KEY_HANDLE] = handle
-        _state.value = _state.value.copy(handle = handle)
         reload()
     }
 
@@ -110,15 +118,14 @@ constructor(
         _state.value = state.copy(loadingNext = true, nextPageFailure = null)
         requestJob =
             viewModelScope.launch {
-                when (
-                    val result =
-                        repository.loadCollectionPage(
-                            handle = state.handle.orEmpty(),
-                            after = cursor,
-                            sort = state.sort,
-                            productTypes = state.selectedProductTypes
-                        )
-                ) {
+                val result = repository.loadCollectionPage(
+                    handle = state.handle.orEmpty(),
+                    after = cursor,
+                    sort = state.sort,
+                    productTypes = state.selectedProductTypes
+                )
+                ensureActive()
+                when (result) {
                     is CatalogPageLoad.Content -> {
                         nextCursor = result.page.endCursor
                         _state.value =
@@ -161,15 +168,14 @@ constructor(
         val requestedTypes = _state.value.selectedProductTypes
         requestJob =
             viewModelScope.launch {
-                when (
-                    val result =
-                        repository.loadCollectionPage(
-                            handle = handle,
-                            after = null,
-                            sort = requestedSort,
-                            productTypes = requestedTypes
-                        )
-                ) {
+                val result = repository.loadCollectionPage(
+                    handle = handle,
+                    after = null,
+                    sort = requestedSort,
+                    productTypes = requestedTypes
+                )
+                ensureActive()
+                when (result) {
                     is CatalogPageLoad.Content -> {
                         nextCursor = result.page.endCursor
                         _state.value =

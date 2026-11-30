@@ -52,8 +52,8 @@ class CoreResourceTest {
                 R.string.address_empty_message to "Shopify hesabınıza ilk adresinizi ekleyebilirsiniz.",
                 R.string.address_unsupported_country to
                     "Bu adres desteklenen bölgenin dışında. Düzenlenemez veya varsayılan yapılamaz.",
-                R.string.address_create_heading to "Adres ekleyin",
-                R.string.address_edit_heading to "Adresi düzenleyin",
+                R.string.address_create_title to "Yeni adres",
+                R.string.address_edit_title to "Adresi düzenle",
                 R.string.address_country_value to "Ülke: Desteklenen bölge",
                 R.string.address_phone to "Telefon, E.164 (isteğe bağlı)",
                 R.string.address_error_phone to "Telefonu E.164 biçiminde yazın.",
@@ -84,8 +84,8 @@ class CoreResourceTest {
                 R.string.address_empty_message to "You can add your first address to your Shopify account.",
                 R.string.address_unsupported_country to
                     "This address is outside the supported region. It cannot be edited or made the default.",
-                R.string.address_create_heading to "Add an address",
-                R.string.address_edit_heading to "Edit the address",
+                R.string.address_create_title to "New address",
+                R.string.address_edit_title to "Edit address",
                 R.string.address_country_value to "Country: Supported region",
                 R.string.address_phone to "Phone, E.164 (optional)",
                 R.string.address_error_phone to "Enter the phone in E.164 format.",

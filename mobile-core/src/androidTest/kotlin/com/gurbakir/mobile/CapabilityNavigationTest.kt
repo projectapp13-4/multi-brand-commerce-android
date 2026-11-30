@@ -238,10 +238,21 @@ class CapabilityNavigationTest {
                 ProductionTestTags.PRIMARY_ACCOUNT
             )
         (all - expected.toSet()).forEach { rule.onNodeWithTag(it).assertDoesNotExist() }
-        val positions = expected.map {
-            rule.onNodeWithTag(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot.center.x
+        val (utilities, tabs) = expected.partition {
+            it == ProductionTestTags.PRIMARY_SEARCH || it == ProductionTestTags.PRIMARY_ACCOUNT
         }
-        assertEquals(positions.sorted(), positions)
+        fun bounds(tags: List<String>) = tags.map { tag ->
+            rule.onNodeWithTag(tag).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        }
+        val utilityBounds = bounds(utilities)
+        val tabBounds = bounds(tabs)
+        for (group in listOf(utilityBounds, tabBounds)) {
+            val horizontal = group.map { it.center.x }
+            assertEquals(horizontal.sorted(), horizontal)
+        }
+        if (utilityBounds.isNotEmpty() && tabBounds.isNotEmpty()) {
+            assertTrue(utilityBounds.first().bottom <= tabBounds.first().top)
+        }
     }
 }
 

@@ -20,8 +20,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -51,6 +51,7 @@ import com.gurbakir.mobile.home.HomeScreen
 import com.gurbakir.mobile.home.HomeStoreRead
 import com.gurbakir.mobile.home.HomeStoreWrite
 import com.gurbakir.mobile.home.HomeStoredSnapshot
+import com.gurbakir.mobile.home.HomeTestTags
 import com.gurbakir.mobile.home.HomeUiState
 import com.gurbakir.storefront.StorefrontApolloClientFactory
 import com.gurbakir.storefront.StorefrontMedia
@@ -65,6 +66,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -112,21 +114,11 @@ class TumiArtHomeEvidenceTest {
                 val label = label(locale, dark)
                 show(state, locale, dark)
                 capture("$label-initial")
-                rule.onNodeWithTag("gallery-home-collection-image-fixture-1", useUnmergedTree = true).performScrollTo()
-                // Scroll semantics use the full layout bounds, including the edge-to-edge system-bar area.
-                val image = rule.onNodeWithTag("gallery-home-collection-image-fixture-1", useUnmergedTree = true)
-                    .fetchSemanticsNode().boundsInRoot
-                val decor = rule.activity.window.decorView
-                val systemBottom = ViewCompat.getRootWindowInsets(decor)
-                    ?.getInsets(WindowInsetsCompat.Type.systemBars())?.bottom ?: 0
-                val hidden = image.bottom - (decor.height - systemBottom)
-                if (hidden > 0) {
-                    rule.onNodeWithTag("home-content").performSemanticsAction(SemanticsActions.ScrollBy) {
-                        it(0f, hidden + 1)
-                    }
-                }
+                rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("home-product-range"))
+                centerMediaBetweenBars("gallery-home-collection-image-fixture-1")
                 capture("$label-collections", requireEdges = true)
-                rule.onNodeWithTag("home-content").performScrollToIndex(2)
+                rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-featured-image"))
+                centerMediaBetweenBars("gallery-home-featured-image")
                 rule.onNodeWithTag("artwork-image").assertIsDisplayed()
                 capture("$label-artwork", requireEdges = true)
                 rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-open-artwork"))
@@ -219,16 +211,46 @@ class TumiArtHomeEvidenceTest {
         presentation.renderedSections.forEach {
             when (it) {
                 is HomeRenderedSection.CollectionGrid -> it.items.forEach { item -> decode(item.summary.media) }
-                is HomeRenderedSection.FeaturedProduct -> decode(requireNotNull(it.item.summary.media))
+                is HomeRenderedSection.FeaturedProduct -> it.item.summary.media?.let { media -> decode(media) }
                 else -> Unit
             }
         }
-        show(HomeUiState(presentation, loading = false, requestActive = false), "tr-TR", false)
-        capture("${label("tr-TR", false)}-live-collections")
-        rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-featured-image"))
-        capture("${label("tr-TR", false)}-live-artwork")
-        rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-open-artwork"))
-        capture("${label("tr-TR", false)}-live-details")
+        var openedProduct: String? = null
+        var openedCollection: String? = null
+        show(
+            HomeUiState(presentation, loading = false, requestActive = false),
+            "tr-TR",
+            false,
+            HomeActions({}, openProduct = { openedProduct = it }, openCollection = { openedCollection = it })
+        )
+        val products = presentation.renderedSections.filterIsInstance<HomeRenderedSection.FeaturedProduct>()
+        val collections = presentation.renderedSections.filterIsInstance<HomeRenderedSection.CollectionGrid>()
+            .flatMap { it.items }
+        val prefix = "${label("tr-TR", false)}-live"
+        val list = rule.onNodeWithTag(HomeTestTags.CONTENT)
+        capture("$prefix-opening")
+        val product = products.firstOrNull()?.item?.summary
+        if (product != null) {
+            if (product.media != null) {
+                list.performScrollToNode(hasTestTag("gallery-home-featured-image"))
+                capture("$prefix-artwork")
+            }
+            list.performScrollToNode(hasTestTag("gallery-home-open-artwork"))
+            capture("$prefix-details")
+            rule.onNodeWithTag("gallery-home-open-artwork").performClick()
+            assertEquals(product.id, openedProduct)
+        } else {
+            val lead = requireNotNull(collections.firstOrNull()) { "Expected live shoppable Home content" }
+            val tag = HomeTestTags.collection(lead.stableId)
+            list.performScrollToNode(hasTestTag(tag))
+            rule.onNodeWithTag(tag).assertIsDisplayed().performClick()
+            assertEquals(lead.summary.handle, openedCollection)
+        }
+        val leadHandle = if (product == null) collections.first().summary.handle else null
+        if (collections.any { it.summary.handle != leadHandle }) {
+            list.performScrollToNode(hasTestTag(HomeTestTags.PRODUCT_RANGE))
+            capture("$prefix-collections")
+        }
         directory.resolve("live-${android.os.Build.VERSION.SDK_INT}.json").writeText(
             JSONObject()
                 .put("scope", "read-only Storefront Home, private decoded media, no cart or customer calls")
@@ -240,7 +262,7 @@ class TumiArtHomeEvidenceTest {
     private fun label(locale: String, dark: Boolean) =
         "api${android.os.Build.VERSION.SDK_INT}-${rule.activity.resources.configuration.screenWidthDp}dp-${rule.activity.resources.configuration.fontScale}-$locale-${if (dark) "dark" else "light"}"
 
-    private fun show(state: HomeUiState, locale: String, dark: Boolean) {
+    private fun show(state: HomeUiState, locale: String, dark: Boolean, actions: HomeActions = HomeActions({})) {
         rule.runOnUiThread {
             rule.activity.applyProbeAppearance(dark)
             val current = ++generation
@@ -255,8 +277,7 @@ class TumiArtHomeEvidenceTest {
                             HomeScreen(
                                 state,
                                 "TumiArt",
-                                HomeActions({
-                                }),
+                                actions,
                                 screenPresentation = TumiArtConfiguration.homePresentation
                             )
                         }
@@ -291,6 +312,20 @@ class TumiArtHomeEvidenceTest {
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bitmap.recycle()
         return StorefrontMedia(file.toURI(), "Project-owned edge fixture", 240, 480)
+    }
+
+    private fun centerMediaBetweenBars(tag: String) {
+        val media = rule.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo()
+        val bounds = media.fetchSemanticsNode().boundsInRoot
+        val headerBottom = rule.onNodeWithTag("home-cart").fetchSemanticsNode().boundsInRoot.bottom
+        val decor = rule.activity.window.decorView
+        val systemBottom = ViewCompat.getRootWindowInsets(decor)
+            ?.getInsets(WindowInsetsCompat.Type.systemBars())?.bottom ?: 0
+        val visibleCenter = (headerBottom + decor.height - systemBottom) / 2f
+        rule.onNodeWithTag("home-content").performSemanticsAction(SemanticsActions.ScrollBy) {
+            it(0f, bounds.center.y - visibleCenter)
+        }
+        rule.waitForIdle()
     }
 
     private fun capture(name: String, requireEdges: Boolean = false) {

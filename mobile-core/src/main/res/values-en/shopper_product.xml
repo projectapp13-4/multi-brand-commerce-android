@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shopper_browse_collections">Browse collections</string>
+    <string name="shopper_edit_options">Change options</string>
+    <string name="shopper_product_options">Product options</string>
+    <string name="shopper_view_options">View options</string>
+    <string name="shopper_search_results">Search results</string>
+</resources>

@@ -73,31 +73,39 @@ fun CollectionScreen(
         titleAlignment = DestinationTitleAlignment.CENTER,
         onNavigateUp = actions.onBack
     ) { padding ->
-        if (presentation is CatalogPresentation.Gallery) {
-            BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-                CollectionGrid(
-                    state,
-                    padding,
-                    actions,
-                    wishlist,
-                    galleryColumns = GridCells.Fixed(
-                        galleryProductColumnCount(maxWidth, LocalDensity.current.fontScale)
-                    )
-                )
-            }
-        } else {
-            CollectionGrid(state = state, contentPadding = padding, actions = actions, wishlist = wishlist)
-        }
+        CollectionResults(state, padding, actions, wishlist, presentation)
     }
 }
 
 @Composable
+@Suppress("LongParameterList")
+internal fun CollectionResults(
+    state: CollectionUiState,
+    padding: PaddingValues,
+    actions: CollectionActions,
+    wishlist: WishlistMembershipUiState?,
+    presentation: CatalogPresentation,
+    header: @Composable (() -> Unit)? = null
+) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        val galleryColumns = if (presentation is CatalogPresentation.Gallery) {
+            GridCells.Fixed(galleryProductColumnCount(maxWidth, LocalDensity.current.fontScale))
+        } else {
+            null
+        }
+        CollectionGrid(state, padding, actions, wishlist, galleryColumns, header)
+    }
+}
+
+@Composable
+@Suppress("LongParameterList")
 private fun CollectionGrid(
     state: CollectionUiState,
     contentPadding: PaddingValues,
     actions: CollectionActions,
     wishlist: WishlistMembershipUiState?,
-    galleryColumns: GridCells? = null
+    galleryColumns: GridCells?,
+    header: @Composable (() -> Unit)?
 ) {
     val spacing = LocalBrandSpacing.current
     val gallery = galleryColumns != null
@@ -106,15 +114,18 @@ private fun CollectionGrid(
             galleryColumns
                 ?: GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale)),
         modifier =
-            (if (gallery) Modifier.widthIn(max = 720.dp) else Modifier).fillMaxSize()
+            Modifier.widthIn(max = if (gallery) 720.dp else 1200.dp).fillMaxSize()
                 .consumeDestinationInsets(contentPadding)
                 .testTag(CatalogTestTags.COLLECTION_GRID),
         contentPadding = contentPadding.withDestinationSpacing(),
         horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            CollectionControls(state = state, actions = actions, gallery = gallery)
+        item(key = "collection:controls", span = { GridItemSpan(maxLineSpan) }) {
+            Column {
+                header?.invoke()
+                CollectionControls(state = state, actions = actions, gallery = gallery)
+            }
         }
         collectionStateItems(state, actions, wishlist, spacing.normalDp.dp, gallery)
     }

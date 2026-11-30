@@ -4,7 +4,6 @@
 package com.gurbakir.mobile.wishlist
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -17,11 +16,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,18 +37,17 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.catalog.CatalogPresentation
 import com.gurbakir.mobile.catalog.CatalogProductTile
-import com.gurbakir.mobile.catalog.catalogProductTileMinimumWidth
 import com.gurbakir.mobile.catalog.galleryProductColumnCount
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.CommerceStatePanel
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
 import com.gurbakir.mobile.ui.DestinationTitleAlignment
+import com.gurbakir.mobile.ui.ShoppingEmptyState
 import com.gurbakir.mobile.ui.centeredDestinationContent
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.storefront.CatalogProductSummary
@@ -69,7 +64,7 @@ fun WishlistScreen(
         title = stringResource(R.string.wishlist_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.fillMaxSize().testTag(WishlistTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        titleAlignment = DestinationTitleAlignment.START
     ) { padding ->
         WishlistBody(state, actions, { confirmClear = true }, padding, presentation is CatalogPresentation.Gallery)
     }
@@ -116,12 +111,12 @@ private fun WishlistBody(
                 )
             )
         } else {
-            GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale))
+            GridCells.Adaptive(minSize = 360.dp * LocalDensity.current.fontScale.coerceAtLeast(1f))
         },
         modifier =
             Modifier.fillMaxSize()
                 .padding(padding)
-                .centeredDestinationContent(720.dp)
+                .centeredDestinationContent(if (gallery) 720.dp else 960.dp)
                 .consumeDestinationInsets(padding)
                 .testTag(WishlistTestTags.CONTENT),
         contentPadding = PaddingValues(horizontal = spacing.generousDp.dp, vertical = spacing.generousDp.dp),
@@ -174,9 +169,9 @@ private fun WishlistSummary(productCount: Int, clearEnabled: Boolean, onRequestC
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = pluralStringResource(R.plurals.wishlist_product_count, productCount, productCount),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f)
+                pluralStringResource(R.plurals.wishlist_product_count, productCount, productCount),
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.weight(1f).semantics { heading() }
             )
             TextButton(
                 onClick = onRequestClear,
@@ -200,15 +195,14 @@ private fun WishlistSummary(productCount: Int, clearEnabled: Boolean, onRequestC
 
 @Composable
 private fun WishlistEmpty(onBrowse: () -> Unit) {
-    CommerceStatePanel(
-        title = stringResource(R.string.wishlist_empty),
-        body = stringResource(R.string.wishlist_empty_body),
-        icon = painterResource(R.drawable.ic_nav_wishlist),
-        primaryActionLabel = stringResource(R.string.wishlist_browse),
-        onPrimaryAction = onBrowse,
-        primaryActionTestTag = WishlistTestTags.BROWSE,
-        secondaryInformation = stringResource(R.string.wishlist_device_only),
-        testTag = WishlistTestTags.EMPTY
+    ShoppingEmptyState(
+        icon = R.drawable.ic_nav_wishlist,
+        title = stringResource(R.string.shopping_empty_saved),
+        description = stringResource(R.string.shopping_empty_saved_body),
+        action = stringResource(R.string.wishlist_browse),
+        onClick = onBrowse,
+        actionTag = WishlistTestTags.BROWSE,
+        modifier = Modifier.testTag(WishlistTestTags.EMPTY)
     )
 }
 
@@ -251,17 +245,14 @@ private fun WishlistPartialError(onRetry: () -> Unit) {
 private fun WishlistEntry(entry: WishlistResolvedEntry, actions: WishlistActions, mutating: Boolean, gallery: Boolean) {
     val product = entry.product
     if (product != null) {
-        CatalogProductTile(
-            product = product.toCatalogSummary(),
-            onClick = { actions.onOpenProduct(entry.productId) },
-            wishlist =
-                WishlistProductAction(
-                    saved = true,
-                    updating = mutating,
-                    onSetSaved = { actions.onRemove(entry.productId) }
-                ),
-            gallery = gallery
-        )
+        val item = product.toCatalogSummary()
+        val openProduct = { actions.onOpenProduct(entry.productId) }
+        val remove = WishlistProductAction(true, mutating) { actions.onRemove(entry.productId) }
+        if (gallery) {
+            CatalogProductTile(item, openProduct, wishlist = remove, gallery = true)
+        } else {
+            SavedProductRow(item, openProduct, remove)
+        }
     } else {
         Surface(
             modifier =

@@ -1,5 +1,12 @@
 # Third-Party Notices
 
+## Shared storefront fonts
+
+Barlow and Barlow Condensed are distributed under the SIL Open Font License
+1.1. The font binaries are unmodified. The shared Android library includes
+the complete upstream copyright and license notice in
+`foundation/src/main/assets/licenses/barlow/OFL.txt`. See [font provenance](ASSET-LICENSES.md).
+
 ## TumiArt application fonts
 
 Karla: Copyright 2019 The Karla Project Authors

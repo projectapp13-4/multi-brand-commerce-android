@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
@@ -86,56 +84,6 @@ class FoundationComponentsTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         composeRule.runOnIdle { assertEquals(1, navigateUpCount) }
-    }
-
-    @Test
-    fun appNavigationItemKeepsItsLabelSelectionVectorAndTouchTargetInBarAndRail() {
-        val selected = mutableStateOf(false)
-        val layoutType = mutableStateOf(NavigationSuiteType.NavigationBar)
-        val homeLabel =
-            InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.primary_home)
-        composeRule.setContent {
-            TestTheme {
-                val navigationColors = commerceNavigationItemColors()
-                NavigationSuiteScaffold(
-                    navigationSuiteItems = {
-                        AppNavigationItem(
-                            selected = selected.value,
-                            onClick = { selected.value = true },
-                            labelResourceId = R.string.primary_home,
-                            selectedIconResourceId = R.drawable.ic_nav_home_selected,
-                            unselectedIconResourceId = R.drawable.ic_nav_home,
-                            colors = navigationColors,
-                            testTag = NAVIGATION_ITEM_TAG
-                        )
-                    },
-                    layoutType = layoutType.value
-                ) {
-                    Text("Shell content")
-                }
-            }
-        }
-
-        composeRule
-            .onNodeWithTag(NAVIGATION_ITEM_TAG)
-            .assertIsDisplayed()
-            .assertIsNotSelected()
-            .assertHasClickAction()
-            .assertWidthIsAtLeast(48.dp)
-            .assertHeightIsAtLeast(48.dp)
-        composeRule.onNodeWithContentDescription(homeLabel).assertIsDisplayed()
-        composeRule
-            .onNodeWithTag(navigationIconTestTag(NAVIGATION_ITEM_TAG, false), useUnmergedTree = true)
-            .assertIsDisplayed()
-
-        composeRule.onNodeWithTag(NAVIGATION_ITEM_TAG).performClick().assertIsSelected()
-        composeRule
-            .onNodeWithTag(navigationIconTestTag(NAVIGATION_ITEM_TAG, true), useUnmergedTree = true)
-            .assertIsDisplayed()
-
-        composeRule.runOnIdle { layoutType.value = NavigationSuiteType.NavigationRail }
-        composeRule.onNodeWithTag(NAVIGATION_ITEM_TAG).assertIsDisplayed().assertIsSelected()
-        composeRule.onNodeWithContentDescription(homeLabel).assertIsDisplayed()
     }
 
     @Test
@@ -223,7 +171,6 @@ class FoundationComponentsTest {
 
     private companion object {
         const val UP_TAG = "foundation-up"
-        const val NAVIGATION_ITEM_TAG = "foundation-navigation-item"
         const val STATE_PANEL_TAG = "foundation-state-panel"
         const val SKELETON_TAG = "foundation-skeleton"
     }

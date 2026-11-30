@@ -1,0 +1,20 @@
+<resources>
+    <string name="shopping_empty_bag">Your bag is empty</string>
+    <string name="shopping_empty_bag_body">Add an item from the shop to get started.</string>
+    <string name="shopping_empty_saved">Your list is empty</string>
+    <string name="shopping_empty_saved_body">Tap the heart on a product to keep it here on this device.</string>
+    <string name="shopping_checkout_costs">Delivery options and the final total appear at checkout.</string>
+    <string name="shopping_checkout_opening">Opening secure checkout.</string>
+    <string name="shopping_account_welcome">Your shopping account</string>
+    <string name="shopping_signin_intro">Sign in to track your orders and manage your addresses.</string>
+    <string name="shopping_account_section">My shopping</string>
+    <string name="shopping_account_service">Help and privacy</string>
+    <string name="shopping_profile_edit">Edit profile</string>
+    <string name="shopping_device_privacy">About data on this device</string>
+    <string name="shopping_account_identity">My account</string>
+    <string name="shopping_address_unsaved">Save your changes before leaving this screen.</string>
+    <plurals name="shopping_item_count">
+        <item quantity="one">%1$d item</item>
+        <item quantity="other">%1$d items</item>
+    </plurals>
+</resources>

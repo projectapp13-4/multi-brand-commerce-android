@@ -1,0 +1,20 @@
+<resources>
+    <string name="shopping_empty_bag">Sepetiniz boş</string>
+    <string name="shopping_empty_bag_body">Beğendiğiniz bir ürünü sepete ekleyerek başlayın.</string>
+    <string name="shopping_empty_saved">Listeniz boş</string>
+    <string name="shopping_empty_saved_body">Beğendiğiniz ürünlerde kalbe dokunun. Listeniz bu cihazda saklanır.</string>
+    <string name="shopping_checkout_costs">Teslimat seçenekleri ve kesin tutar ödeme sayfasında gösterilir.</string>
+    <string name="shopping_checkout_opening">Güvenli ödeme sayfası açılıyor.</string>
+    <string name="shopping_account_welcome">Alışveriş hesabınız</string>
+    <string name="shopping_signin_intro">Siparişlerinizi takip etmek ve adreslerinizi yönetmek için giriş yapın.</string>
+    <string name="shopping_account_section">Alışverişim</string>
+    <string name="shopping_account_service">Yardım ve gizlilik</string>
+    <string name="shopping_profile_edit">Profili düzenle</string>
+    <string name="shopping_device_privacy">Bu cihazdaki bilgiler</string>
+    <string name="shopping_account_identity">Hesabım</string>
+    <string name="shopping_address_unsaved">Bu ekrandan ayrılmadan önce değişikliklerinizi kaydedin.</string>
+    <plurals name="shopping_item_count">
+        <item quantity="one">%1$d ürün</item>
+        <item quantity="other">%1$d ürün</item>
+    </plurals>
+</resources>

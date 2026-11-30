@@ -1,7 +1,7 @@
 package com.gurbakir.mobile
 
 import androidx.compose.ui.unit.dp
-import com.gurbakir.mobile.cart.shouldStackCartQuantityControls
+import com.gurbakir.mobile.cart.useCompactCartThumbnail
 import com.gurbakir.mobile.home.homeProductRangeColumnCount
 import com.gurbakir.mobile.product.isExpandedProductLayout
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -26,9 +26,9 @@ class AdaptiveLayoutPolicyTest {
     }
 
     @Test
-    fun cartQuantityControlsStackBeforeTwoHundredPercentText() {
-        assertFalse(shouldStackCartQuantityControls(1.3f))
-        assertTrue(shouldStackCartQuantityControls(1.5f))
-        assertTrue(shouldStackCartQuantityControls(2f))
+    fun cartUsesCompactThumbnailBeforeTwoHundredPercentText() {
+        assertFalse(useCompactCartThumbnail(1.3f))
+        assertTrue(useCompactCartThumbnail(1.5f))
+        assertTrue(useCompactCartThumbnail(2f))
     }
 }

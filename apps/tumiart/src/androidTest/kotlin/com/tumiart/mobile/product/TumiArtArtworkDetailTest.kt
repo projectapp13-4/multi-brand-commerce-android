@@ -88,7 +88,7 @@ class TumiArtArtworkDetailTest {
     }
 
     @Test
-    fun galleryPreservesSourcedDescriptionParagraphsAndStandardKeepsItsPlainField() {
+    fun galleryAndStandardPreserveTheSameSourcedDescriptionParagraphs() {
         val plain = "İlk paragraf.İkinci paragraf.GönderimKaynak açıklaması."
         val state = artworkState().let {
             it.copy(
@@ -101,6 +101,9 @@ class TumiArtArtworkDetailTest {
         }
         show { ProductDetailScreen(state, artworkActions(), presentation = TumiArtConfiguration.productPresentation) }
         rule.onNodeWithTag("product-detail-content")
+            .performScrollToNode(hasTestTag("product-detail-description-toggle"))
+        rule.onNodeWithTag("product-detail-description-toggle").performClick()
+        rule.onNodeWithTag("product-detail-content")
             .performScrollToNode(hasTestTag("product-detail-description"))
         rule.onNodeWithTag("product-detail-description").assertTextEquals(
             "İlk paragraf.\n\nİkinci paragraf.\n\nGönderim\n\nKaynak açıklaması."
@@ -108,8 +111,13 @@ class TumiArtArtworkDetailTest {
         rule.onNodeWithTag("product-detail-add-to-cart").assertIsDisplayed().assertIsEnabled()
         show { ProductDetailScreen(state, artworkActions()) }
         rule.onNodeWithTag("product-detail-content")
+            .performScrollToNode(hasTestTag("product-detail-description-toggle"))
+        rule.onNodeWithTag("product-detail-description-toggle").performClick()
+        rule.onNodeWithTag("product-detail-content")
             .performScrollToNode(hasTestTag("product-detail-description"))
-        rule.onNodeWithTag("product-detail-description").assertTextEquals(plain)
+        rule.onNodeWithTag("product-detail-description").assertTextEquals(
+            "İlk paragraf.\n\nİkinci paragraf.\n\nGönderim\n\nKaynak açıklaması."
+        )
     }
 
     @Test
@@ -125,8 +133,8 @@ class TumiArtArtworkDetailTest {
                 presentation = TumiArtConfiguration.productPresentation
             )
         }
-        rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled().assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithTag("product-detail-purchase-availability").assertIsDisplayed()
+        rule.onNodeWithTag("product-detail-choose-options").assertIsEnabled().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("product-detail-add-to-cart").assertDoesNotExist()
         rule.runOnIdle { state = artworkState().copy(addingToCart = true) }
         rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled()
         rule.runOnIdle {
@@ -138,7 +146,7 @@ class TumiArtArtworkDetailTest {
                 )
             }
         }
-        rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled()
+        rule.onNodeWithTag("product-detail-add-to-cart").assertDoesNotExist()
         rule.onNodeWithTag("product-detail-purchase-availability").assertIsDisplayed()
         assertEquals(0, adds)
     }

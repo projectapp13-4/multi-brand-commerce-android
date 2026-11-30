@@ -52,7 +52,7 @@ class SearchScreenTest {
                 actions(openProduct = { opened = it })
             )
         }
-        composeRule.onNodeWithTag(SearchTestTags.GRID).performScrollToIndex(2)
+        composeRule.onNodeWithTag(SearchTestTags.GRID).performScrollToIndex(1)
         composeRule.onNodeWithTag(CatalogTestTags.product(product.handle)).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product.id), useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag(CatalogTestTags.product(product.handle)).performDeterministicClick()
@@ -129,7 +129,7 @@ class SearchScreenTest {
         }
 
         val resultGrid = composeRule.onNodeWithTag(SearchTestTags.GRID)
-        resultGrid.performScrollToIndex(2)
+        resultGrid.performScrollToIndex(1)
         composeRule.waitForIdle()
         composeRule
             .onNodeWithTag(CatalogTestTags.product(product.handle))
@@ -141,10 +141,10 @@ class SearchScreenTest {
             .assertIsDisplayed()
             .performDeterministicClick()
         composeRule.waitForIdle()
-        resultGrid.performScrollToIndex(1)
+        resultGrid.performScrollToIndex(0)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SearchTestTags.RESULT_COUNT).assertIsDisplayed()
-        resultGrid.performScrollToIndex(3)
+        resultGrid.performScrollToIndex(2)
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SearchTestTags.LOAD_MORE).performDeterministicClick()
         composeRule.waitForIdle()
@@ -203,6 +203,19 @@ class SearchScreenTest {
         assertEquals("", query)
         assertEquals(0, submitted)
         composeRule.onNodeWithTag(SearchTestTags.SUBMIT).assertIsNotEnabled()
+    }
+
+    @Test
+    fun blankFinderAndNoMatchesBothLeadToConfiguredCollections() {
+        var browsed = 0
+        var state by androidx.compose.runtime.mutableStateOf(SearchUiState(historyLoading = false))
+        setSearchContent {
+            SearchScreen(state, actions().copy(onBrowseCategories = { browsed++ }))
+        }
+        composeRule.onNodeWithTag("search-browse-collections").assertIsDisplayed().performDeterministicClick()
+        composeRule.runOnIdle { state = SearchUiState(query = "missing", hasSearched = true, historyLoading = false) }
+        composeRule.onNodeWithTag("search-browse-collections").assertIsDisplayed().performDeterministicClick()
+        assertEquals(2, browsed)
     }
 
     @Test

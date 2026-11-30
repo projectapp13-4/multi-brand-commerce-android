@@ -30,6 +30,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -89,7 +90,7 @@ class TumiArtArtworkEvidenceTest {
                     capture("$label-art", requireImage = true)
                     details().performScrollToNode(hasTestTag("product-detail-title"))
                     capture("$label-label")
-                    details().performScrollToNode(hasTestTag("product-detail-description"))
+                    openDescription()
                     capture("$label-details")
                 }
             }
@@ -198,7 +199,7 @@ class TumiArtArtworkEvidenceTest {
                 details().performScrollToNode(hasTestTag("product-detail-title"))
                 capture("$label-unselected")
                 show(width, scale, dark, locale) { Screen(state) }
-                details().performScrollToNode(hasTestTag("product-detail-description"))
+                openDescription()
                 capture("$label-selected")
             }
         }
@@ -235,7 +236,7 @@ class TumiArtArtworkEvidenceTest {
         assertTrue(!layout.hasVisualOverflow)
         val titlePixels = with(layout.layoutInput.density) { 20.sp.toPx() }
         capture("$label-title")
-        details().performScrollToNode(hasTestTag("product-detail-description"))
+        openDescription()
         capture("$label-details")
         rule.runOnIdle { nativeState = state.copy(mediaViewerOpen = true) }
         rule.waitForIdle()
@@ -257,6 +258,12 @@ class TumiArtArtworkEvidenceTest {
                 .put("title20spPixels", titlePixels)
                 .put("sourceDigest", arguments.getString("sourceDigest", "UNRECORDED")).toString(2)
         )
+    }
+
+    private fun openDescription() {
+        details().performScrollToNode(hasTestTag("product-detail-description-toggle"))
+        rule.onNodeWithTag("product-detail-description-toggle").performClick()
+        details().performScrollToNode(hasTestTag("product-detail-description"))
     }
 
     private fun details() = rule.onNode(

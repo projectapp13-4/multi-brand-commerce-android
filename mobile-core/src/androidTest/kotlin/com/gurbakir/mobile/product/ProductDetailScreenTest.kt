@@ -121,8 +121,8 @@ class ProductDetailScreenTest {
     fun incompletePurchaseShowsOneInstructionWithoutRepeatingThePriceRange() {
         setProductContent { ProductDetailScreen(ProductDetailUiState(product = product()), actions()) }
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertIsDisplayed()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
         composeRule.onNodeWithTag(ProductDetailTestTags.AVAILABILITY).assertDoesNotExist()
     }
 
@@ -138,7 +138,7 @@ class ProductDetailScreenTest {
             R.string.product_sold_out
         )
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertTextEquals(unavailable)
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
     }
 
     @Test
@@ -172,7 +172,8 @@ class ProductDetailScreenTest {
                 )
             )
         }
-        val content = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openChoices(ProductDetailTestTags.EDIT_OPTIONS)
+        val content = composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Large")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Large")).assertIsNotEnabled()
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Color", "Blue")))
@@ -185,7 +186,7 @@ class ProductDetailScreenTest {
         assertEquals(1, cleared)
         assertTrue(state.selectedOptions.isEmpty())
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
 
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Large")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Large")).assertIsEnabled()
@@ -227,7 +228,7 @@ class ProductDetailScreenTest {
             )
         }
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
     }
 
     @Test
@@ -238,7 +239,8 @@ class ProductDetailScreenTest {
             addingToCart = true
         )
         setProductContent(fontScale = 2f) { ProductDetailScreen(state, actions(clearSelection = {})) }
-        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openChoices(ProductDetailTestTags.EDIT_OPTIONS)
+        composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
             .performScrollToNode(hasTestTag(ProductDetailTestTags.CLEAR_SELECTION))
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertIsDisplayed()
             .assertIsNotEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
@@ -251,7 +253,8 @@ class ProductDetailScreenTest {
             selectedOptions = mapOf("Size" to "Small", "Color" to "Red")
         )
         setProductContent { ProductDetailScreen(state, actions()) }
-        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openChoices(ProductDetailTestTags.EDIT_OPTIONS)
+        composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
             .performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Small")))
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
     }
@@ -271,7 +274,8 @@ class ProductDetailScreenTest {
                 )
             }
         }
-        val list = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openChoices()
+        val list = composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
         list.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", value)))
         val first = composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Small"))
             .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
@@ -377,7 +381,7 @@ class ProductDetailScreenTest {
             .performScrollToNode(hasTestTag(ProductDetailTestTags.TITLE))
         composeRule.onNodeWithTag(ProductDetailTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product().id), useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed()
     }
 
     @Test
@@ -392,7 +396,7 @@ class ProductDetailScreenTest {
         }
         composeRule.onNodeWithTag(ProductDetailTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product().id), useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed()
     }
 
     @Test
@@ -410,7 +414,8 @@ class ProductDetailScreenTest {
             )
         }
 
-        val detailList = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openChoices()
+        val detailList = composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
         detailList.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Small")))
         composeRule.waitForIdle()
         composeRule
@@ -424,7 +429,10 @@ class ProductDetailScreenTest {
             .performDeterministicClick()
         composeRule.waitForIdle()
 
-        detailList.performScrollToNode(hasTestTag(ProductDetailTestTags.PRICE))
+        composeRule.onNodeWithTag(ProductDetailTestTags.CLOSE_OPTIONS).performClick()
+        composeRule.onNodeWithTag(
+            ProductDetailTestTags.CONTENT
+        ).performScrollToNode(hasTestTag(ProductDetailTestTags.PRICE))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ProductDetailTestTags.PRICE).assertIsDisplayed()
         composeRule.onNodeWithTag(ProductDetailTestTags.AVAILABILITY).assertDoesNotExist()
@@ -478,12 +486,15 @@ class ProductDetailScreenTest {
             .performScrollToNode(hasTestTag(ProductDetailTestTags.PRICE))
         composeRule.onNodeWithTag(ProductDetailTestTags.PRICE).assertIsDisplayed()
 
-        composeRule
-            .onNodeWithTag(ProductDetailTestTags.CONTENT)
-            .performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
+        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+            .performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION_TOGGLE))
+        composeRule.onNodeWithTag(ProductDetailTestTags.DESCRIPTION_TOGGLE).performClick()
+        composeRule.onNodeWithTag(
+            ProductDetailTestTags.CONTENT
+        ).performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_BAR).assertIsDisplayed()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed()
     }
 
     @Test
@@ -497,29 +508,19 @@ class ProductDetailScreenTest {
     }
 
     @Test
-    fun purchaseBarStacksInstructionAndActionAtTwoHundredPercentText() {
+    fun largeTypePurchaseSheetCanBeClosedAndReopenedWithoutAdding() {
+        var adds = 0
         setProductContent(fontScale = 2f) {
-            ProductDetailScreen(ProductDetailUiState(product = product()), actions())
+            ProductDetailScreen(ProductDetailUiState(product = product()), actions().copy(onAddToCart = { adds++ }))
         }
-
-        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
-        val availabilityBounds =
-            composeRule
-                .onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        val actionBounds =
-            composeRule
-                .onNodeWithTag(ProductDetailTestTags.ADD_TO_CART)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        assertTrue(
-            "The action must stack below its disabled-state explanation: " +
-                "instruction=$availabilityBounds action=$actionBounds",
-            availabilityBounds.bottom <= actionBounds.top
-        )
+        openChoices()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CLOSE_OPTIONS).assertHeightIsAtLeast(48.dp).performClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST).assertDoesNotExist()
+        openChoices()
+        pressBack()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed()
+        assertEquals(0, adds)
     }
 
     @Test
@@ -541,7 +542,7 @@ class ProductDetailScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(true, desiredSaved)
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.CHOOSE_OPTIONS).assertIsDisplayed()
     }
 
     @Test
@@ -575,23 +576,26 @@ class ProductDetailScreenTest {
                 )
             }
         }
-        val list = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
-        val viewport = list.fetchSemanticsNode().boundsInRoot
-        val dock = composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_BAR).fetchSemanticsNode().boundsInRoot
-        assertTrue("The scrollable viewport must end above the purchase dock", viewport.bottom <= dock.top + 1f)
+        openChoices()
+        val list = composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST)
         val optionTag = ProductDetailTestTags.option("Size", "Small")
         list.performScrollToNode(hasTestTag(optionTag))
         val option = composeRule.onNodeWithTag(optionTag).performScrollTo().assertIsDisplayed()
             .assertIsEnabled().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        val viewport = list.fetchSemanticsNode().boundsInRoot
         val bounds = option.fetchSemanticsNode().boundsInRoot
-        assertTrue("The complete option must be inside the visible scroll viewport", bounds.top >= viewport.top - 1f)
         assertTrue(
-            "The complete option touch target must remain above the purchase dock",
-            bounds.bottom <= dock.top + 1f
+            "Complete option must fit inside its sheet viewport",
+            bounds.top >= viewport.top - 1f && bounds.bottom <= viewport.bottom + 1f
         )
-        captureReviewScreenshot("product-option-above-dock-font-$fontScale", composeRule)
+        captureReviewScreenshot("product-choice-sheet-font-$fontScale", composeRule)
         option.performClick()
         assertEquals("Size" to "Small", selected)
+    }
+
+    private fun openChoices(tag: String = ProductDetailTestTags.CHOOSE_OPTIONS) {
+        composeRule.onNodeWithTag(tag).assertIsDisplayed().performDeterministicClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(ProductDetailTestTags.OPTION_LIST), timeoutMillis = 5_000)
     }
 
     @Suppress("LongParameterList")

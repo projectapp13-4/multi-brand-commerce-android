@@ -69,6 +69,8 @@ The second pull request's current implementation and visual evidence are in
 [Gür Bakır pre-tester UI refinement](product-quality/GURBAKIR-PRETESTER-UI-PR2.md).
 The shared commerce v3 refinement and its acceptance status are tracked in
 [Multi-Brand commerce UI v3](product-quality/MULTIBRAND-COMMERCE-UI-V3.md).
+The [shared Android storefront](product-quality/SHARED-STOREFRONT.md) describes
+the subsequent merchandise-first flow, navigation and device review.
 That workstream's dated 0.3.0 artifact and Turkish runtime smoke remain historical
 evidence. The current [shared commerce remediation program](remediation/PRODUCTION-DEFECT-REMEDIATION-PLAN.md)
 addresses the thirteen verified production defects through protected PRs before
@@ -218,7 +220,8 @@ scope. They do not override current source or later accepted decisions.
 | [`phase3/P3-15-HANDOFF.md`](phase3/P3-15-HANDOFF.md) | Integrated functional acceptance |
 | [`phase3/P3-16-HANDOFF.md`](phase3/P3-16-HANDOFF.md) | Historical pre-campaign production/release entry audit |
 | [`phase3/GURBAKIR-CLOSED-TEST-CANDIDATE.md`](phase3/GURBAKIR-CLOSED-TEST-CANDIDATE.md) | Current bounded Gürbakır closed-test preparation and remaining release gates |
-| [`product-quality/UI-REFINEMENT-WORKSTREAM-HISTORY-AND-HANDOFF.md`](product-quality/UI-REFINEMENT-WORKSTREAM-HISTORY-AND-HANDOFF.md) | Current UI-refinement continuation point |
+| [`product-quality/SHARED-STOREFRONT.md`](product-quality/SHARED-STOREFRONT.md) | Current shared storefront navigation, shopping flows and device review |
+| [`product-quality/UI-REFINEMENT-WORKSTREAM-HISTORY-AND-HANDOFF.md`](product-quality/UI-REFINEMENT-WORKSTREAM-HISTORY-AND-HANDOFF.md) | History and owner decisions from the August UI workstream |
 | [`product-quality/MULTIBRAND-COMMERCE-UI-V3.md`](product-quality/MULTIBRAND-COMMERCE-UI-V3.md) | Shared commerce v3 implementation, exact-source visual iterations and outstanding acceptance/release gates |
 | [`preparation/ARCHITECTURE-DIRECTION.md`](preparation/ARCHITECTURE-DIRECTION.md) | Durable native application direction |
 

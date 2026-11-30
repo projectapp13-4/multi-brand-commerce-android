@@ -195,6 +195,7 @@ class TumiArtHomeTest {
                 }
             }
         }
+        rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("home-product-range"))
         val layouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithText(LONG_COLLECTION).performSemanticsAction(
             SemanticsActions.GetTextLayoutResult

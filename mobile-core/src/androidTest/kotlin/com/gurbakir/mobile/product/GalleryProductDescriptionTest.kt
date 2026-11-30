@@ -17,7 +17,7 @@ class GalleryProductDescriptionTest {
             "<p>İlk paragraf.</p><p>İkinci paragraf.</p><h3>Baskı Hakkında</h3>" +
                 "<p>Ölçü: 30 &times; 40 cm<br>https://tumiart.com</p>"
         )
-        val text = product.galleryDescription()
+        val text = product.displayDescription()
         assertTrue(text.contains("İlk paragraf.\n\nİkinci paragraf."))
         assertTrue(text.contains("Baskı Hakkında\n\nÖlçü:"))
         assertTrue(text.contains("30 × 40 cm\nhttps://tumiart.com"))
@@ -28,10 +28,10 @@ class GalleryProductDescriptionTest {
     fun missingEmptyMismatchedAndOversizedStructureKeepsAuthoritativePlainText() {
         val plain = "İlk satır.\n\nİkinci satır. https://tumiart.com"
         listOf(null, "", "<p>Different content</p>", "<p>" + "a".repeat(48_001) + "</p>").forEach {
-            assertEquals(plain, product(plain, it).galleryDescription())
+            assertEquals(plain, product(plain, it).displayDescription())
         }
-        assertEquals("", product("", "").galleryDescription())
-        assertEquals("", product("", "<p></p>").galleryDescription())
+        assertEquals("", product("", "").displayDescription())
+        assertEquals("", product("", "<p></p>").displayDescription())
     }
 
     @Test
@@ -39,8 +39,8 @@ class GalleryProductDescriptionTest {
         val plain = "Özgün çalışma & baskı. Ayrıntılar"
         val html = "<p><strong>Özgün çalışma</strong> &amp; baskı. " +
             "<a href=\"https://tumiart.com\">Ayrıntılar</a></p>"
-        assertEquals(plain, product(plain, html).galleryDescription())
-        assertEquals(plain, product(plain, "$html<script>extra content</script>").galleryDescription())
+        assertEquals(plain, product(plain, html).displayDescription())
+        assertEquals(plain, product(plain, "$html<script>extra content</script>").displayDescription())
     }
 
     private fun product(plain: String, html: String?) = StorefrontProductDetail(

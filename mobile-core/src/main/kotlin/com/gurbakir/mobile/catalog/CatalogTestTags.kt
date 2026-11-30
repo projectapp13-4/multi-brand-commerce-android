@@ -1,6 +1,7 @@
 package com.gurbakir.mobile.catalog
 
 object CatalogTestTags {
+    const val BROWSE_CHOOSER = "catalog-browse-chooser"
     const val CATEGORIES_ROOT = "categories-root"
     const val GALLERY_FEATURED = "catalog-gallery-featured"
     const val GALLERY_INTRO_TITLE = "catalog-gallery-intro-title"

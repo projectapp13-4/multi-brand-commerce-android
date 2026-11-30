@@ -156,7 +156,10 @@ class ProductCartAttributionScreenTest {
 
     private fun selectSize(size: String) {
         val tag = ProductDetailTestTags.option("Size", size)
-        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).performScrollToNode(hasTestTag(tag))
+        if (composeRule.onAllNodesWithTag(ProductDetailTestTags.OPTION_LIST).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag(ProductDetailTestTags.EDIT_OPTIONS).performDeterministicClick()
+        }
+        composeRule.onNodeWithTag(ProductDetailTestTags.OPTION_LIST).performScrollToNode(hasTestTag(tag))
         composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled()
             .performDeterministicClick()
         composeRule.waitForIdle()

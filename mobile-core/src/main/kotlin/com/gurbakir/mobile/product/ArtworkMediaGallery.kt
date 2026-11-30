@@ -156,22 +156,25 @@ private fun ArtworkPager(media: List<StorefrontMedia>, index: Int, title: String
         snapshotFlow { pager.settledPage }.collect { if (it != currentIndex) currentOnSelect(it) }
     }
     HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-        ArtworkImage(media[page], title, Modifier.padding(LocalBrandSpacing.current.normalDp.dp))
+        ProductMediaImage(media[page], title, Modifier.padding(LocalBrandSpacing.current.normalDp.dp))
     }
 }
 
 @Composable
-internal fun ArtworkImage(
+@Suppress("LongParameterList") // Both viewers share image loading, contrast and measured zoom bounds.
+internal fun ProductMediaImage(
     media: StorefrontMedia,
     title: String,
     modifier: Modifier = Modifier,
     onDarkBackground: Boolean = false,
+    tagPrefix: String = "artwork",
     onDimensions: (Int, Int) -> Unit = { _, _ -> }
 ) {
     var attempt by remember(media.uri) { mutableIntStateOf(0) }
     var loading by remember(media.uri, attempt) { mutableStateOf(true) }
     var failed by remember(media.uri, attempt) { mutableStateOf(false) }
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val painted = if (!loading && !failed) Modifier.testTag("$tagPrefix-image-ready") else Modifier
+    Box(modifier.fillMaxSize().then(painted), contentAlignment = Alignment.Center) {
         key(media.uri, attempt) {
             // AsyncImage resolves decode size from its constraints; zoom never requests original size.
             AsyncImage(
@@ -191,7 +194,7 @@ internal fun ArtworkImage(
                     loading = false
                     failed = true
                 },
-                modifier = Modifier.fillMaxSize().testTag("artwork-image")
+                modifier = Modifier.fillMaxSize().testTag("$tagPrefix-image")
             )
         }
         when {
@@ -199,22 +202,26 @@ internal fun ArtworkImage(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .semantics { liveRegion = LiveRegionMode.Polite }
-                    .testTag("artwork-image-error")
+                    .testTag("$tagPrefix-image-error")
             ) {
-                Text(stringResource(R.string.artwork_image_failed), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.artwork_image_failed),
+                    color = if (onDarkBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 TextButton(
                     onClick = { attempt++ },
                     colors = ButtonDefaults.textButtonColors(
                         contentColor = if (onDarkBackground) Color.White else MaterialTheme.colorScheme.primary
                     ),
-                    modifier = Modifier.testTag("artwork-image-retry")
+                    modifier = Modifier.testTag("$tagPrefix-image-retry")
                 ) {
                     Text(stringResource(R.string.retry))
                 }
             }
 
             loading -> CircularProgressIndicator(
-                Modifier.size(32.dp).testTag("artwork-image-loading"),
+                Modifier.size(32.dp).testTag("$tagPrefix-image-loading"),
                 color = if (onDarkBackground) Color.White else MaterialTheme.colorScheme.primary,
                 strokeWidth = 2.dp
             )

@@ -134,7 +134,7 @@ class TumiArtPrimaryNavigationTest {
         show("en-US", false, forceLargeText = true, statefulHome = true, secondaryFirst = true)
         rule.onNodeWithTag("fixture-detail").assertIsDisplayed()
         rule.onNodeWithTag("fixture-enter-home").performClick()
-        rule.onNodeWithTag("production-primary-caption").assertIsDisplayed()
+        rule.onNodeWithTag("production-primary-home").assertIsSelected()
         rule.onNodeWithTag("fixture-increment").performClick()
         rule.onNodeWithTag("fixture-home-state").assertTextEquals("Count 1; position 0")
     }
@@ -143,7 +143,7 @@ class TumiArtPrimaryNavigationTest {
     fun largeTextShellSuppliesDarkForegroundToItsDestination() {
         // A component regression probe; system-font captures never use this override.
         show("en-US", true, forceLargeText = true)
-        rule.onNodeWithTag("production-primary-caption").assertIsDisplayed()
+        rule.onNodeWithTag("production-primary-home").assertIsSelected()
         rule.runOnIdle { assertEquals(expectedInk, bodyInk) }
     }
 
@@ -154,27 +154,35 @@ class TumiArtPrimaryNavigationTest {
             Configuration(rule.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag("tr-TR")) }
         ).resources
         val labels = listOf(
-            "home" to com.gurbakir.mobile.core.R.string.home_title,
-            "categories" to com.gurbakir.mobile.core.R.string.categories_title,
-            "search" to com.gurbakir.mobile.core.R.string.search_title,
-            "wishlist" to com.gurbakir.mobile.core.R.string.wishlist_title,
-            "account" to com.gurbakir.mobile.core.R.string.account_title
+            "home" to com.gurbakir.mobile.core.R.string.primary_home,
+            "categories" to com.gurbakir.mobile.core.R.string.primary_catalog,
+            "search" to com.gurbakir.mobile.core.R.string.primary_search,
+            "wishlist" to com.gurbakir.mobile.core.R.string.primary_saved,
+            "account" to com.gurbakir.mobile.core.R.string.primary_account
         )
         for ((name, resource) in labels) {
             val tag = "production-primary-$name"
             rule.onNodeWithTag(tag).assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
             rule.onNodeWithTag(tag).assertIsSelected()
-            if (rule.onAllNodesWithTag("production-primary-caption").fetchSemanticsNodes().isNotEmpty()) {
-                val caption = rule.onNodeWithTag("production-primary-caption")
-                caption.assertIsDisplayed().assertTextEquals(resources.getString(resource))
-                val layouts = mutableListOf<TextLayoutResult>()
-                caption.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
-                assertFalse(layouts.single().hasVisualOverflow)
-                rule.onNodeWithTag("$tag-icon-selected", useUnmergedTree = true)
-                    .assertContentDescriptionEquals(resources.getString(resource))
+            if (name == "search" || name == "account") {
+                rule.onNodeWithTag(tag).assertContentDescriptionEquals(resources.getString(resource))
             } else {
-                rule.onNodeWithTag("$tag-label", useUnmergedTree = true)
-                    .assertIsDisplayed().assertContentDescriptionEquals(resources.getString(resource))
+                val label = rule.onNodeWithTag("$tag-label", useUnmergedTree = true)
+                label.assertIsDisplayed().assertTextEquals(resources.getString(resource))
+                val layouts = mutableListOf<TextLayoutResult>()
+                label.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+                val layout = layouts.single()
+                assertEquals(1, layout.lineCount)
+                assertFalse(layout.isLineEllipsized(0))
+                assertEquals(resources.getString(resource).length, layout.getLineEnd(0, visibleEnd = true))
+                assertTrue(
+                    "$name right edge ${layout.getLineRight(0)} outside ${layout.size}",
+                    kotlin.math.round(layout.getLineRight(0)) <= layout.size.width
+                )
+                assertTrue(
+                    "$name bottom edge ${layout.getLineBottom(0)} outside ${layout.size}",
+                    kotlin.math.round(layout.getLineBottom(0)) <= layout.size.height
+                )
             }
             rule.onNodeWithTag("fixture-root-$name").assertIsDisplayed()
         }
@@ -207,7 +215,7 @@ class TumiArtPrimaryNavigationTest {
                 val config = rule.activity.resources.configuration
                 val name = "api${android.os.Build.VERSION.SDK_INT}-${config.screenWidthDp}dp" +
                     "-${config.fontScale}-$locale-$dark"
-                val icon = rule.onNodeWithTag("production-primary-home-icon-selected", useUnmergedTree = true)
+                val icon = rule.onNodeWithTag("storefront-active-line", useUnmergedTree = true)
                     .fetchSemanticsNode().boundsInRoot
                 var painted: Bitmap? = null
                 rule.waitUntil(5_000) {
@@ -281,7 +289,7 @@ class TumiArtPrimaryNavigationTest {
             navController,
             destination,
             applicationComposition = TumiArtConfiguration.app.applicationComposition,
-            primaryNavigationPresentation = TumiArtConfiguration.primaryNavigationPresentation
+            storeName = "TumiArt"
         ) {
             NavHost(
                 navController,

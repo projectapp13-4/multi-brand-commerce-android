@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -38,7 +42,6 @@ import com.gurbakir.mobile.wishlist.WishlistProductIconButton
 import com.gurbakir.storefront.CatalogProductSummary
 
 @Composable
-@Suppress("LongMethod") // Tile hierarchy is one visual and accessibility interaction surface.
 internal fun CatalogProductTile(
     product: CatalogProductSummary,
     onClick: () -> Unit,
@@ -46,98 +49,113 @@ internal fun CatalogProductTile(
     gallery: Boolean = false
 ) {
     val spacing = LocalBrandSpacing.current
-    val openLabel = stringResource(R.string.collection_open_product, product.title)
     Column(
-        modifier =
-            Modifier.fillMaxWidth()
-                .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onClick)
-                .testTag(CatalogTestTags.product(product.handle))
+        modifier = Modifier.productLink(product, onClick),
+        verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
     ) {
-        Box {
-            CatalogProductMedia(product, gallery)
-            wishlist?.takeUnless { gallery }?.let { action ->
-                WishlistProductIconButton(
-                    product.id,
-                    action,
-                    modifier = Modifier.align(Alignment.TopEnd),
-                    onMedia = true
-                )
+        CatalogProductMedia(product, gallery, Modifier.fillMaxWidth())
+        if (gallery) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                ProductTitle(product, gallery = true, modifier = Modifier.weight(1f))
+                wishlist?.let { WishlistProductIconButton(product.id, it) }
             }
-        }
-        Column(
-            modifier = Modifier.padding(top = if (gallery) spacing.compactDp.dp else spacing.normalDp.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
-        ) {
-            if (gallery) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    CatalogProductTitle(product, gallery = true, modifier = Modifier.weight(1f))
-                    wishlist?.let { WishlistProductIconButton(product.id, it) }
-                }
-            } else {
-                CatalogProductTitle(product, gallery = false)
+            ProductCardPrice(product, stackedRange = true)
+        } else {
+            ProductTitle(product, gallery = false)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                ProductCardPrice(product, modifier = Modifier.weight(1f))
+                wishlist?.let { WishlistProductIconButton(product.id, it) }
             }
-            PriceBlock(
-                minimumPrice = product.minimumPrice,
-                maximumPrice = product.maximumPrice,
-                availabilityText =
-                    if (product.availableForSale) null else stringResource(R.string.collection_unavailable),
-                unavailable = !product.availableForSale,
-                emphasis = PriceBlockEmphasis.CARD,
-                stackedRange = gallery,
-                priceTestTag = CatalogTestTags.productPrice(product.handle),
-                availabilityTestTag = CatalogTestTags.productAvailability(product.handle)
-            )
         }
     }
 }
 
 @Composable
-private fun CatalogProductTitle(product: CatalogProductSummary, gallery: Boolean, modifier: Modifier = Modifier) {
+internal fun SearchProductRow(product: CatalogProductSummary, onClick: () -> Unit, wishlist: WishlistProductAction?) {
+    val spacing = LocalBrandSpacing.current
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT
+    Column {
+        Row(
+            modifier = Modifier.productLink(product, onClick).padding(vertical = spacing.normalDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CatalogProductMedia(product, gallery = true, modifier = Modifier.width(if (largeText) 64.dp else 84.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)) {
+                ProductTitle(product, gallery = false)
+                ProductCardPrice(product)
+            }
+            wishlist?.let { WishlistProductIconButton(product.id, it) }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+@Composable
+private fun Modifier.productLink(product: CatalogProductSummary, onClick: () -> Unit): Modifier = fillMaxWidth()
+    .clickable(
+        onClickLabel = stringResource(R.string.collection_open_product, product.title),
+        role = Role.Button,
+        onClick = onClick
+    )
+    .testTag(CatalogTestTags.product(product.handle))
+
+@Composable
+private fun ProductTitle(product: CatalogProductSummary, gallery: Boolean, modifier: Modifier = Modifier) {
     Text(
         text = product.title,
-        style = if (gallery) {
-            MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-        } else {
-            MaterialTheme.typography.bodyMedium
-        },
-        minLines = if (gallery) PRODUCT_TITLE_LINES else 1,
-        maxLines = if (gallery) Int.MAX_VALUE else PRODUCT_TITLE_LINES,
+        style = if (gallery) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Medium,
+        minLines = if (gallery) 2 else 1,
+        maxLines = if (gallery || LocalDensity.current.fontScale >= LARGE_TEXT) Int.MAX_VALUE else 3,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.testTag(CatalogTestTags.productTitle(product.handle))
     )
 }
 
 @Composable
-private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean) {
+private fun ProductCardPrice(
+    product: CatalogProductSummary,
+    modifier: Modifier = Modifier,
+    stackedRange: Boolean = false
+) {
+    PriceBlock(
+        minimumPrice = product.minimumPrice,
+        maximumPrice = product.maximumPrice,
+        availabilityText = if (product.availableForSale) null else stringResource(R.string.collection_unavailable),
+        unavailable = !product.availableForSale,
+        modifier = modifier,
+        emphasis = PriceBlockEmphasis.CARD,
+        stackedRange = stackedRange,
+        priceTestTag = CatalogTestTags.productPrice(product.handle),
+        availabilityTestTag = CatalogTestTags.productAvailability(product.handle)
+    )
+}
+
+@Composable
+private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean, modifier: Modifier) {
     var mediaFailed by remember(product.media?.uri) { mutableStateOf(false) }
     Surface(
-        color = if (gallery) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
-        shape = if (gallery) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
-        modifier =
-            Modifier.fillMaxWidth()
-                .aspectRatio(if (gallery) GALLERY_PRODUCT_MEDIA_RATIO else PRODUCT_MEDIA_RATIO)
-                .testTag(CatalogTestTags.productMedia(product.handle))
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = if (gallery) MaterialTheme.shapes.small else RoundedCornerShape(2.dp),
+        modifier = modifier.aspectRatio(PRODUCT_MEDIA_RATIO).testTag(CatalogTestTags.productMedia(product.handle))
     ) {
         Box(contentAlignment = Alignment.Center) {
             product.media?.let { media ->
                 AsyncImage(
                     model = media.uri.toASCIIString(),
                     contentDescription = media.altText ?: product.title,
-                    contentScale = ContentScale.Fit,
+                    contentScale = if (gallery) ContentScale.Fit else ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     onError = { mediaFailed = true },
                     onSuccess = { mediaFailed = false }
                 )
             }
-            if (gallery && (product.media == null || mediaFailed)) {
+            if (product.media == null || mediaFailed) {
                 Text(
                     stringResource(R.string.gallery_image_unavailable),
-                    Modifier.padding(8.dp),
-                    style = MaterialTheme.typography.bodySmall,
+                    Modifier.padding(4.dp),
+                    style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -145,6 +163,5 @@ private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean
     }
 }
 
-private const val PRODUCT_TITLE_LINES = 2
-private const val PRODUCT_MEDIA_RATIO = 1f
-private const val GALLERY_PRODUCT_MEDIA_RATIO = 4f / 5f
+private const val PRODUCT_MEDIA_RATIO = 4f / 5f
+private const val LARGE_TEXT = 1.5f

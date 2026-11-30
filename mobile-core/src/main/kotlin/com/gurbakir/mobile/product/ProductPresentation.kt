@@ -16,5 +16,7 @@ internal fun ProductDetailUiState.availabilityText(): String? = when {
     selectedVariant?.availableForSale == true && selectedVariant?.currentlyNotInStock == true ->
         stringResource(R.string.product_backorder_available)
 
+    selectedVariant?.availableForSale == false -> stringResource(R.string.product_unavailable)
+
     else -> null
 }

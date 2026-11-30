@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,7 +28,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -96,14 +95,6 @@ private fun AddressListContent(
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        item {
-            Text(
-                text = stringResource(R.string.address_list_heading),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        item { Text(stringResource(R.string.address_market_explanation)) }
         if (state.busy) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth().testTag(AddressListTestTags.PROGRESS)) }
         }
@@ -131,6 +122,13 @@ private fun AddressListContent(
                     )
                 }
             }
+        }
+        item {
+            Text(
+                stringResource(R.string.address_market_explanation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
         if (state.notice != null || state.failure != null) {
             item { AddressListFeedback(state) }
@@ -162,9 +160,10 @@ private fun AddressEmpty() {
 @Composable
 private fun AddressCard(address: AddressContent, enabled: Boolean, actions: AddressListActions) {
     val spacing = LocalBrandSpacing.current
-    Card(modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.card(address.id))) {
+    Column(modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.card(address.id))) {
+        HorizontalDivider()
         Column(
-            modifier = Modifier.fillMaxWidth().padding(spacing.normalDp.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = spacing.normalDp.dp),
             verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
         ) {
             if (address.isDefault) {
@@ -178,19 +177,19 @@ private fun AddressCard(address: AddressContent, enabled: Boolean, actions: Addr
                 Text(stringResource(R.string.address_unsupported_country))
             }
             if (address.isSupported) {
-                OutlinedButton(
+                TextButton(
                     onClick = { actions.onEdit(address.id) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.edit(address.id))
+                    modifier = Modifier.testTag(AddressListTestTags.edit(address.id))
                 ) {
                     Text(stringResource(R.string.address_edit))
                 }
                 if (!address.isDefault) {
-                    OutlinedButton(
+                    TextButton(
                         onClick = { actions.onSetDefault(address.id) },
                         enabled = enabled,
                         modifier =
-                            Modifier.fillMaxWidth().testTag(AddressListTestTags.setDefault(address.id))
+                            Modifier.testTag(AddressListTestTags.setDefault(address.id))
                     ) {
                         Text(stringResource(R.string.address_set_default))
                     }
@@ -202,7 +201,7 @@ private fun AddressCard(address: AddressContent, enabled: Boolean, actions: Addr
                 TextButton(
                     onClick = { actions.onDelete(address.id) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.delete(address.id))
+                    modifier = Modifier.testTag(AddressListTestTags.delete(address.id))
                 ) {
                     Text(stringResource(R.string.address_delete))
                 }

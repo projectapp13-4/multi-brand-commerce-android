@@ -17,23 +17,21 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,13 +40,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -89,9 +85,8 @@ import com.gurbakir.mobile.address.AddressListEffect
 import com.gurbakir.mobile.address.AddressListScreen
 import com.gurbakir.mobile.address.AddressListViewModel
 import com.gurbakir.mobile.cart.CartViewModel
+import com.gurbakir.mobile.catalog.BrowseCatalogDestination
 import com.gurbakir.mobile.catalog.CatalogPresentation
-import com.gurbakir.mobile.catalog.CategoriesScreen
-import com.gurbakir.mobile.catalog.CategoriesViewModel
 import com.gurbakir.mobile.catalog.CollectionActions
 import com.gurbakir.mobile.catalog.CollectionScreen
 import com.gurbakir.mobile.catalog.CollectionViewModel
@@ -99,6 +94,7 @@ import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.home.HomeActions
 import com.gurbakir.mobile.home.HomeScreen
 import com.gurbakir.mobile.home.HomeScreenPresentation
+import com.gurbakir.mobile.home.HomeTestTags
 import com.gurbakir.mobile.home.HomeViewModel
 import com.gurbakir.mobile.navigation.AccountDeletionRoute
 import com.gurbakir.mobile.navigation.AccountRoute
@@ -141,12 +137,10 @@ import com.gurbakir.mobile.profile.ProfileViewModel
 import com.gurbakir.mobile.search.SearchActions
 import com.gurbakir.mobile.search.SearchScreen
 import com.gurbakir.mobile.search.SearchViewModel
-import com.gurbakir.mobile.ui.AppNavigationItem
+import com.gurbakir.mobile.ui.CartIconAction
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
-import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
-import com.gurbakir.mobile.ui.PrimaryNavigationPresentation
-import com.gurbakir.mobile.ui.commerceNavigationItemColors
+import com.gurbakir.mobile.ui.LocalStorefrontHeader
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.update.UpdatePolicyDestination
 import com.gurbakir.mobile.wishlist.WishlistDestination
@@ -165,8 +159,7 @@ fun MobileCoreApp(
     fontFamilies: BrandFontFamilies = BrandFontFamilies(),
     catalogPresentation: CatalogPresentation = CatalogPresentation.Standard,
     productPresentation: ProductDetailPresentation = ProductDetailPresentation.Standard,
-    homePresentation: HomeScreenPresentation = HomeScreenPresentation.Standard,
-    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.STANDARD
+    homePresentation: HomeScreenPresentation = HomeScreenPresentation.Standard
 ) {
     validateCustomerAccountBindings(applicationComposition, customerAccountBindings)
     val darkTheme = !LocalInspectionMode.current && isSystemInDarkTheme()
@@ -179,7 +172,16 @@ fun MobileCoreApp(
             navController = navController,
             currentDestination = currentDestination,
             applicationComposition = applicationComposition,
-            primaryNavigationPresentation = primaryNavigationPresentation,
+            storeName = brand.displayName,
+            bag = {
+                val cart: CartViewModel = hiltViewModel()
+                val state by cart.state.collectAsStateWithLifecycle()
+                CartIconAction(
+                    onClick = { navController.navigate(CartRoute) { launchSingleTop = true } },
+                    quantity = state.badgeQuantity,
+                    testTag = HomeTestTags.CART
+                )
+            },
             overlay = {
                 UpdatePolicyDestination(
                     onLegalSupport = {
@@ -198,7 +200,9 @@ fun MobileCoreApp(
                 content =
                     ProductionDestinationContent(
                         home = { HomeDestination(navController, brand, applicationComposition, homePresentation) },
-                        categories = { CategoriesDestination(navController, catalogPresentation) },
+                        categories = {
+                            CategoriesDestination(navController, applicationComposition, catalogPresentation)
+                        },
                         collection = { route ->
                             CollectionDestination(navController, route, applicationComposition, catalogPresentation)
                         },
@@ -248,141 +252,50 @@ private fun AppWindowBackground() {
 }
 
 @Composable
-@Suppress("LongParameterList", "LongMethod") // Keep visual variants beside their unchanged route and inset owner.
+@Suppress("LongParameterList") // Shell owns one stable NavHost slot on primary and secondary destinations.
 fun ProductionAppShell(
     navController: NavHostController,
     currentDestination: NavDestination?,
     modifier: Modifier = Modifier,
     applicationComposition: ApplicationComposition,
-    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.STANDARD,
+    storeName: String = stringResource(R.string.home_title),
+    bag: @Composable () -> Unit = {
+        CartIconAction({ navController.navigate(CartRoute) { launchSingleTop = true } })
+    },
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable () -> Unit
 ) {
     AppWindowBackground()
-    val primaryDestination = currentDestination.primaryDestination()?.takeIf {
-        it in applicationComposition.primaryNavigation.destinations
-    }
-    val defaultLayoutType =
-        NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
-    val alwaysShowPrimaryLabels = LocalDensity.current.fontScale < LARGE_TEXT_FONT_SCALE
-    val useCaption = primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION &&
-        !alwaysShowPrimaryLabels && defaultLayoutType == NavigationSuiteType.NavigationBar
-    val navigationItemColors = commerceNavigationItemColors()
-    // Keep the opt-in NavHost owner stable across routes, text sizes and adaptive layouts.
-    if (primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION) {
-        Surface(
-            modifier = modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) {
-            NavigationSuiteScaffoldLayout(
-                layoutType =
-                    if (primaryDestination == null) NavigationSuiteType.None else defaultLayoutType,
-                navigationSuite = {
-                    if (primaryDestination != null) {
-                        Column {
-                            if (useCaption) {
-                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                                    Text(
-                                        stringResource(primaryDestination.presentation().accessibilityLabelResourceId),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                            .padding(
-                                                horizontal = LocalBrandSpacing.current.normalDp.dp,
-                                                vertical = LocalBrandSpacing.current.compactDp.dp
-                                            )
-                                            .testTag("production-primary-caption")
-                                    )
-                                }
-                            }
-                            NavigationSuite(layoutType = defaultLayoutType) {
-                                ProductionPrimaryNavigation(
-                                    navController,
-                                    currentDestination,
-                                    applicationComposition,
-                                    alwaysShowLabels = alwaysShowPrimaryLabels,
-                                    showLabels = !useCaption,
-                                    colors = navigationItemColors
-                                )
-                            }
-                        }
-                    }
+    val destinations = applicationComposition.primaryNavigation.destinations
+    val selected = currentDestination.primaryDestination()?.takeIf { it in destinations }
+    val scheme = MaterialTheme.colorScheme
+    Surface(modifier = modifier, color = scheme.background, contentColor = scheme.onBackground) {
+        val headerInsets = if (selected != null) {
+            Modifier.windowInsetsPadding(
+                WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            )
+        } else {
+            Modifier
+        }
+        Column(Modifier.fillMaxSize().then(headerInsets)) {
+            if (selected != null) {
+                StorefrontMasthead(storeName, destinations, selected, bag) { next ->
+                    navController.navigatePrimary(next, applicationComposition)
                 }
-            ) {
+            }
+            CompositionLocalProvider(LocalStorefrontHeader provides (selected != null)) {
                 Box(Modifier.fillMaxSize()) {
                     content()
                     overlay()
                 }
             }
         }
-        return
-    }
-    NavigationSuiteScaffold(
-        modifier =
-            modifier.then(
-                if (primaryDestination == null) {
-                    Modifier
-                } else {
-                    Modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION)
-                }
-            ),
-        navigationSuiteItems = {
-            if (primaryDestination != null) {
-                ProductionPrimaryNavigation(
-                    navController,
-                    currentDestination,
-                    applicationComposition,
-                    alwaysShowPrimaryLabels,
-                    true,
-                    navigationItemColors
-                )
-            }
-        },
-        layoutType =
-            if (primaryDestination == null) {
-                NavigationSuiteType.None
-            } else {
-                defaultLayoutType
-            }
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            content()
-            overlay()
-        }
     }
 }
 
-@Suppress("LongParameterList") // Visual policy is independent from application-owned navigation and route state.
-private fun NavigationSuiteScope.ProductionPrimaryNavigation(
-    navController: NavHostController,
-    currentDestination: NavDestination?,
-    applicationComposition: ApplicationComposition,
-    alwaysShowLabels: Boolean,
-    showLabels: Boolean,
-    colors: NavigationSuiteItemColors
-) {
-    applicationComposition.primaryNavigation.destinations.forEach { primary ->
-        val destination = primary.presentation()
-        AppNavigationItem(
-            selected = destination.matches(currentDestination),
-            onClick = { navController.navigatePrimary(primary, applicationComposition) },
-            labelResourceId = destination.labelResourceId,
-            accessibilityLabelResourceId = destination.accessibilityLabelResourceId,
-            alwaysShowLabel = alwaysShowLabels,
-            showLabel = showLabels,
-            selectedIconResourceId = destination.selectedIconResourceId,
-            unselectedIconResourceId = destination.unselectedIconResourceId,
-            testTag = destination.testTag,
-            colors = colors
-        )
-    }
-}
-
-private enum class PrimaryDestination(
+internal enum class PrimaryDestination(
     val route: Any,
     val labelResourceId: Int,
-    val accessibilityLabelResourceId: Int,
     val selectedIconResourceId: Int,
     val unselectedIconResourceId: Int,
     val testTag: String
@@ -390,7 +303,6 @@ private enum class PrimaryDestination(
     HOME(
         HomeRoute,
         R.string.primary_home,
-        R.string.home_title,
         R.drawable.ic_nav_home_selected,
         R.drawable.ic_nav_home,
         ProductionTestTags.PRIMARY_HOME
@@ -398,7 +310,6 @@ private enum class PrimaryDestination(
     CATEGORIES(
         CategoriesRoute,
         R.string.primary_catalog,
-        R.string.categories_title,
         R.drawable.ic_nav_categories_selected,
         R.drawable.ic_nav_categories,
         ProductionTestTags.PRIMARY_CATEGORIES
@@ -406,7 +317,6 @@ private enum class PrimaryDestination(
     SEARCH(
         SearchRoute,
         R.string.primary_search,
-        R.string.search_title,
         R.drawable.ic_nav_search_selected,
         R.drawable.ic_nav_search,
         ProductionTestTags.PRIMARY_SEARCH
@@ -414,7 +324,6 @@ private enum class PrimaryDestination(
     WISHLIST(
         WishlistRoute,
         R.string.primary_saved,
-        R.string.wishlist_title,
         R.drawable.ic_nav_wishlist_selected,
         R.drawable.ic_nav_wishlist,
         ProductionTestTags.PRIMARY_WISHLIST
@@ -422,7 +331,6 @@ private enum class PrimaryDestination(
     ACCOUNT(
         AccountRoute,
         R.string.primary_account,
-        R.string.account_title,
         R.drawable.ic_nav_account_selected,
         R.drawable.ic_nav_account,
         ProductionTestTags.PRIMARY_ACCOUNT
@@ -440,7 +348,7 @@ private enum class PrimaryDestination(
 private fun NavDestination?.primaryDestination(): PrimaryNavigationDestination? =
     PrimaryNavigationDestination.entries.firstOrNull { it.presentation().matches(this) }
 
-private fun PrimaryNavigationDestination.presentation(): PrimaryDestination = when (this) {
+internal fun PrimaryNavigationDestination.presentation(): PrimaryDestination = when (this) {
     PrimaryNavigationDestination.HOME -> PrimaryDestination.HOME
     PrimaryNavigationDestination.CATEGORIES -> PrimaryDestination.CATEGORIES
     PrimaryNavigationDestination.SEARCH -> PrimaryDestination.SEARCH
@@ -456,8 +364,13 @@ internal fun NavHostController.navigatePrimary(
         recoverUnavailableDestination()
         return
     }
+    val current = currentDestination.primaryDestination()
+    if (current == destination) return
+    if (current?.isStoreUtility == true && previousBackStackEntry != null) {
+        popBackStack(current.presentation().route, inclusive = true, saveState = true)
+    }
     navigate(destination.presentation().route) {
-        popUpTo<HomeRoute> { saveState = true }
+        if (!destination.isStoreUtility) popUpTo<HomeRoute> { saveState = true }
         launchSingleTop = true
         restoreState = true
     }
@@ -478,8 +391,6 @@ private fun HomeDestination(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations != true) viewModel.onHomeHidden()
     }
-    val cartViewModel: CartViewModel = hiltViewModel()
-    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
     val wishlist = if (applicationComposition.capabilities.isEnabled(
             ApplicationCapability.WISHLIST
         )
@@ -510,20 +421,27 @@ private fun HomeDestination(
                 playbackCoordinator = viewModel.playbackCoordinator
             ),
         wishlist = wishlist?.state,
-        cartQuantity = cartState.badgeQuantity,
         screenPresentation = homePresentation
     )
 }
 
 @Composable
-private fun CategoriesDestination(navController: NavHostController, presentation: CatalogPresentation) {
-    val viewModel: CategoriesViewModel = hiltViewModel()
-    val state by viewModel.state.collectAsStateWithLifecycle()
-    CategoriesScreen(
-        state = state,
-        onRetry = viewModel::retry,
-        onOpenCollection = { handle -> navController.navigate(CollectionRoute(handle)) },
-        presentation = presentation
+private fun CategoriesDestination(
+    navController: NavHostController,
+    applicationComposition: ApplicationComposition,
+    presentation: CatalogPresentation
+) {
+    val wishlist = if (applicationComposition.capabilities.isEnabled(ApplicationCapability.WISHLIST)) {
+        wishlistMembership()
+    } else {
+        null
+    }
+    BrowseCatalogDestination(
+        presentation = presentation,
+        onOpenProduct = navController::navigateProduct,
+        onOpenCart = { navController.navigate(CartRoute) { launchSingleTop = true } },
+        wishlist = wishlist?.state,
+        onSetWishlist = wishlist?.onSetSaved
     )
 }
 
@@ -590,6 +508,9 @@ private fun SearchDestination(navController: NavHostController, applicationCompo
                 onClearHistory = viewModel::clearHistory,
                 onHistoryEnabledChanged = viewModel::setHistoryEnabled,
                 onOpenProduct = navController::navigateProduct,
+                onBrowseCategories = {
+                    navController.navigatePrimary(PrimaryNavigationDestination.CATEGORIES, applicationComposition)
+                },
                 onSetWishlist = wishlist?.onSetSaved
             ),
         wishlist = wishlist?.state

@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
@@ -24,6 +25,7 @@ import com.gurbakir.mobile.checkout.CheckoutStatus
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.home.localizedText
 import com.gurbakir.mobile.ui.CommerceStatePanel
+import com.gurbakir.mobile.ui.ShoppingEmptyState
 import com.gurbakir.storefront.CartOwnership
 
 internal fun LazyListScope.cartMessages(state: CartState, checkoutState: CheckoutState, actions: CartActions) {
@@ -82,16 +84,11 @@ internal fun LazyListScope.cartStatusContent(
         CartStatus.RESTRICTED ->
             item { RestrictedCart(state.ownership, state.failure, actions.onBrowse, actions.onRetry, onRequestDiscard) }
 
-        CartStatus.ACTIVE -> activeCartContent(state, checkoutState, actions, onRequestDiscard)
+        CartStatus.ACTIVE -> activeCartContent(state, actions, onRequestDiscard)
     }
 }
 
-private fun LazyListScope.activeCartContent(
-    state: CartState,
-    checkoutState: CheckoutState,
-    actions: CartActions,
-    onRequestDiscard: () -> Unit
-) {
+private fun LazyListScope.activeCartContent(state: CartState, actions: CartActions, onRequestDiscard: () -> Unit) {
     val cart = state.cart
     when {
         cart == null -> item { CartInlineFailureBanner(serviceFailure(), actions.onRetry) }
@@ -102,16 +99,24 @@ private fun LazyListScope.activeCartContent(
             if (state.ownership == CartOwnership.CUSTOMER_ASSOCIATED) {
                 item { CustomerAssociatedCartNotice() }
             }
-            items(cart.lines) { line ->
-                CartLineCard(line, state.mutation != null, actions)
-            }
-            item { CartTotals(cart) }
             item {
-                CheckoutPanel(
-                    enabled = state.mutation == null && !checkoutState.busy &&
-                        checkoutState.status != CheckoutStatus.CLEANUP_REQUIRED,
-                    onCheckout = actions.onCheckout
+                Text(
+                    pluralStringResource(R.plurals.shopping_item_count, cart.totalQuantity, cart.totalQuantity),
+                    style = MaterialTheme.typography.titleLarge
                 )
+            }
+            items(cart.lines) { line -> CartLineRow(line, state.mutation != null, actions) }
+            item { CartSubtotal(cart) }
+            if (cart.lines.any { !it.availableForSale } && state.failure == null) {
+                item {
+                    TextButton(
+                        onClick = actions.onRetry,
+                        enabled = state.mutation == null,
+                        modifier = Modifier.testTag(CartTestTags.RETRY)
+                    ) {
+                        Text(stringResource(R.string.cart_refresh))
+                    }
+                }
             }
             item {
                 TextButton(
@@ -127,32 +132,32 @@ private fun LazyListScope.activeCartContent(
 }
 
 @Composable
-private fun CartTotals(cart: CartSummary) {
+private fun CartSubtotal(cart: CartSummary) {
     val spacing = LocalBrandSpacing.current
     Column(
-        modifier = Modifier.fillMaxWidth().testTag(CartTestTags.TOTAL),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
     ) {
         HorizontalDivider()
         CartTotalRow(stringResource(R.string.cart_subtotal), cart.subtotal.localizedText())
-        CartTotalRow(
-            stringResource(R.string.cart_estimated_total),
-            cart.total.localizedText(),
-            emphasized = true
+        Text(
+            stringResource(R.string.shopping_checkout_costs),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(stringResource(R.string.cart_totals_estimate_notice))
     }
 }
 
 @Composable
 private fun EmptyCart(onBrowse: () -> Unit) {
-    CommerceStatePanel(
-        title = stringResource(R.string.cart_empty),
-        body = stringResource(R.string.cart_empty_body),
-        primaryActionLabel = stringResource(R.string.cart_continue_shopping),
-        onPrimaryAction = onBrowse,
-        primaryActionTestTag = CartTestTags.BROWSE,
-        testTag = CartTestTags.EMPTY
+    ShoppingEmptyState(
+        icon = R.drawable.ic_account_cart,
+        title = stringResource(R.string.shopping_empty_bag),
+        description = stringResource(R.string.shopping_empty_bag_body),
+        action = stringResource(R.string.cart_continue_shopping),
+        onClick = onBrowse,
+        actionTag = CartTestTags.BROWSE,
+        modifier = Modifier.testTag(CartTestTags.EMPTY)
     )
 }
 

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="shopper_browse_collections">Koleksiyonlara göz at</string>
+    <string name="shopper_edit_options">Seçenekleri değiştir</string>
+    <string name="shopper_product_options">Ürün seçenekleri</string>
+    <string name="shopper_view_options">Seçenekleri görüntüle</string>
+    <string name="shopper_search_results">Arama sonuçları</string>
+</resources>

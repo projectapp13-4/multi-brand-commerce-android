@@ -154,8 +154,7 @@ class CheckoutDestinationRecoveryTest {
     }
 
     private fun launchCheckout() {
-        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.CHECKOUT))
-        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performScrollTo()
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed()
         composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performDeterministicClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             fixture.checkout.state.value.status == CheckoutStatus.IN_PROGRESS
@@ -175,8 +174,7 @@ class CheckoutDestinationRecoveryTest {
             fixture.checkout.state.value.status == CheckoutStatus.CLEANUP_REQUIRED
         }
         composeRule.runOnIdle { assertEquals(listOf(fixture.cartA), fixture.completionAttempts) }
-        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.CHECKOUT))
-        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performScrollTo().assertIsNotEnabled()
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed().assertIsNotEnabled()
     }
 
     private fun clickCleanupFeedback() {

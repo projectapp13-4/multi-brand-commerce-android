@@ -116,8 +116,7 @@ class CheckoutOwnerLifecycleScreenTest {
     }
 
     private fun launchCheckout() {
-        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.CHECKOUT))
-        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performScrollTo().performDeterministicClick()
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed().performDeterministicClick()
         composeRule.waitUntil(timeoutMillis = 5_000) { checkout.state.value.status == CheckoutStatus.IN_PROGRESS }
         composeRule.runOnIdle { assertEquals(1, fixture.sdk.presentations) }
     }

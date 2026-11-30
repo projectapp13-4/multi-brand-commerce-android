@@ -164,7 +164,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.ArtworkZoomViewport(
             androidx.compose.runtime.CompositionLocalProvider(
                 androidx.compose.material3.LocalContentColor provides Color.White
             ) {
-                ArtworkImage(media, title, onDarkBackground = true) { width, height ->
+                ProductMediaImage(media, title, onDarkBackground = true) { width, height ->
                     imageWidth = width
                     imageHeight = height
                     pan = clampArtworkPan(pan, zoom, viewport, width, height)

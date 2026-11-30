@@ -34,13 +34,21 @@ internal fun HomeSectionSkeleton(tag: String) {
 }
 
 @Composable
-internal fun HomeSectionError(failure: HomeLoadFailure, onRetry: () -> Unit, tag: String, partial: Boolean = false) {
+internal fun HomeSectionError(
+    failure: HomeLoadFailure,
+    onRetry: () -> Unit,
+    tag: String,
+    partial: Boolean = false,
+    onBrowse: (() -> Unit)? = null
+) {
     if (!partial) {
         CommerceStatePanel(
             title = stringResource(R.string.home_error_title),
             body = stringResource(failure.messageResourceId()),
             primaryActionLabel = if (failure.retryable) stringResource(R.string.retry) else null,
             onPrimaryAction = if (failure.retryable) onRetry else null,
+            secondaryActionLabel = onBrowse?.let { stringResource(R.string.home_browse_categories) },
+            onSecondaryAction = onBrowse,
             testTag = tag
         )
         return
@@ -59,12 +67,12 @@ internal fun HomeSectionError(failure: HomeLoadFailure, onRetry: () -> Unit, tag
 }
 
 @Composable
-internal fun HomeSlowLoadingPanel(onRetry: () -> Unit, tag: String) {
+internal fun HomeSlowLoadingPanel(onBrowse: () -> Unit, tag: String) {
     CommerceStatePanel(
         title = stringResource(R.string.home_slow_loading_title),
-        body = stringResource(R.string.home_slow_loading_body),
-        primaryActionLabel = stringResource(R.string.retry),
-        onPrimaryAction = onRetry,
+        body = stringResource(R.string.storefront_slow_loading_body),
+        primaryActionLabel = stringResource(R.string.home_browse_categories),
+        onPrimaryAction = onBrowse,
         testTag = tag
     )
 }

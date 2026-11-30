@@ -13,10 +13,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,7 +38,7 @@ import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandProductTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
-import com.gurbakir.mobile.product.ArtworkImage
+import com.gurbakir.mobile.product.ProductMediaImage
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
 import com.gurbakir.mobile.wishlist.WishlistProductIconButton
 import com.gurbakir.mobile.wishlist.productAction
@@ -47,7 +47,7 @@ internal fun LazyListScope.galleryCollectionSection(section: HomeRenderedSection
     item(key = section.stableId) {
         val spacing = LocalBrandSpacing.current
         Column(
-            Modifier.fillMaxWidth().testTag(HomeTestTags.PRODUCT_RANGE),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag(HomeTestTags.PRODUCT_RANGE),
             verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
         ) {
             GalleryHomeHeading(section.title)
@@ -93,52 +93,64 @@ internal fun LazyListScope.galleryFeaturedSection(
     wishlist: WishlistMembershipUiState?,
     previewMaxHeight: Dp
 ) {
-    item(key = "${section.stableId}:heading") { GalleryHomeHeading(section.title) }
-    item(key = "${section.stableId}:art") {
-        Column(
-            Modifier.fillMaxWidth().testTag(HomeTestTags.FEATURED),
-            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.generousDp.dp)
-        ) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val product = section.item.summary
+    product.media?.let { media ->
+        item(key = "${section.stableId}:art") {
+            Box(Modifier.fillMaxWidth().testTag(HomeTestTags.FEATURED)) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.widthIn(max = minOf(520.dp, previewMaxHeight)).fillMaxWidth().aspectRatio(1f)
-                        .testTag("gallery-home-featured-image")
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = minOf(500.dp, previewMaxHeight * 0.65f))
+                        .aspectRatio(1.35f).testTag("gallery-home-featured-image")
                 ) {
-                    ArtworkImage(
-                        requireNotNull(section.item.summary.media),
-                        section.item.summary.title,
-                        Modifier.padding(LocalBrandSpacing.current.normalDp.dp)
-                    )
+                    ProductMediaImage(media, product.title, Modifier.padding(12.dp))
                 }
+                WishlistProductIconButton(
+                    product.id,
+                    wishlist.productAction(product.id, actions.onSetWishlist),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    onMedia = true
+                )
             }
         }
     }
-    // Separate lazy item keeps the complete title, price and action reachable with enlarged text.
     item(key = "${section.stableId}:details") {
-        val product = section.item.summary
-        Column(
-            Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                Text(
-                    product.title,
-                    style = LocalBrandProductTypography.current.title,
-                    modifier = Modifier.weight(1f).testTag("gallery-home-artwork-title")
-                )
-                WishlistProductIconButton(product.id, wishlist.productAction(product.id, actions.onSetWishlist))
-            }
-            Text(
-                stringResource(R.string.gallery_home_price_from, product.price.localizedText()),
-                style = LocalBrandProductTypography.current.price,
-                modifier = Modifier.testTag(HomeTestTags.FEATURED_PRICE)
-            )
-            OutlinedButton(
-                onClick = { actions.openProduct(product.id) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("gallery-home-open-artwork")
+            Column(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(stringResource(R.string.gallery_home_view_artwork))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        product.title,
+                        style = LocalBrandEditorialTypography.current.hero,
+                        modifier = Modifier.weight(1f).semantics { heading() }.testTag("gallery-home-artwork-title")
+                    )
+                    if (product.media == null) {
+                        WishlistProductIconButton(
+                            product.id,
+                            wishlist.productAction(product.id, actions.onSetWishlist),
+                            onMedia = true
+                        )
+                    }
+                }
+                Text(
+                    stringResource(R.string.gallery_home_price_from, product.price.localizedText()),
+                    style = LocalBrandProductTypography.current.price,
+                    modifier = Modifier.testTag(HomeTestTags.FEATURED_PRICE)
+                )
+                Button(
+                    onClick = { actions.openProduct(product.id) },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.inverseOnSurface,
+                        contentColor = MaterialTheme.colorScheme.inverseSurface
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp).testTag("gallery-home-open-artwork")
+                ) {
+                    Text(stringResource(R.string.gallery_home_view_artwork))
+                }
             }
         }
     }

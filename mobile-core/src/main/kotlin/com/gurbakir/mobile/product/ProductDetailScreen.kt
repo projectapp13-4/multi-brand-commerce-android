@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -29,7 +29,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,6 +45,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -54,7 +55,6 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -62,11 +62,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import coil3.compose.AsyncImage
 import com.gurbakir.foundation.ui.LocalBrandProductTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.catalog.CatalogError
@@ -80,7 +80,6 @@ import com.gurbakir.mobile.ui.DestinationTopBar
 import com.gurbakir.mobile.ui.PriceBlock
 import com.gurbakir.mobile.ui.PriceBlockEmphasis
 import com.gurbakir.mobile.ui.consumeDestinationInsets
-import com.gurbakir.mobile.ui.withDestinationSpacing
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
 import com.gurbakir.mobile.wishlist.WishlistProductAction
 import com.gurbakir.mobile.wishlist.WishlistProductIconButton
@@ -106,224 +105,193 @@ private fun ProductDetailDestination(
     actions: ProductDetailActions,
     wishlist: WishlistMembershipUiState?
 ) {
-    val mediaOpenerFocusRequester = remember { FocusRequester() }
+    val mediaOpener = remember { FocusRequester() }
     var restoreMediaFocus by remember { mutableStateOf(false) }
+    var chooseOptions by rememberSaveable(state.product?.id) { mutableStateOf(false) }
     LaunchedEffect(state.mediaViewerOpen) {
         if (!state.mediaViewerOpen && restoreMediaFocus) {
             withFrameNanos { }
-            mediaOpenerFocusRequester.requestFocus()
+            mediaOpener.requestFocus()
             restoreMediaFocus = false
         }
     }
-    BoxWithConstraints {
-        val gallery = LocalProductDetailPresentation.current as? ProductDetailPresentation.Gallery
-        val expandedLayout = if (gallery != null) {
-            isGalleryProductLayout(maxWidth, LocalDensity.current.fontScale)
-        } else {
-            isExpandedProductLayout(maxWidth)
-        }
-        DestinationScaffold(
-            title = stringResource(gallery?.titleResource ?: R.string.product_detail_title),
-            level = DestinationLevel.SECONDARY,
-            modifier = Modifier.fillMaxSize().testTag(ProductDetailTestTags.ROOT),
-            titleAlignment = DestinationTitleAlignment.CENTER,
-            topBar = if (gallery != null) DestinationTopBar.TITLE else DestinationTopBar.ACTIONS,
-            onNavigateUp = actions.onBack,
-            actions = {
-                state.product?.let { product ->
-                    WishlistProductIconButton(product.id, wishlist.productAction(product.id, actions.onSetWishlist))
-                }
-                CartIconAction(actions.onOpenCart)
-            },
-            bottomBar = {
-                if (!expandedLayout) {
-                    state.product?.let { ProductPurchaseBar(state, actions) }
-                }
+    val gallery = LocalProductDetailPresentation.current as? ProductDetailPresentation.Gallery
+    DestinationScaffold(
+        title = stringResource(gallery?.titleResource ?: R.string.product_detail_title),
+        level = DestinationLevel.SECONDARY,
+        modifier = Modifier.fillMaxSize().testTag(ProductDetailTestTags.ROOT),
+        titleAlignment = DestinationTitleAlignment.CENTER,
+        topBar = if (gallery != null) DestinationTopBar.TITLE else DestinationTopBar.ACTIONS,
+        onNavigateUp = actions.onBack,
+        actions = {
+            state.product?.let { product ->
+                WishlistProductIconButton(product.id, wishlist.productAction(product.id, actions.onSetWishlist))
             }
-        ) { padding ->
-            ProductDetailBody(
-                state = state,
-                actions = actions,
-                padding = padding,
-                expandedLayout = expandedLayout,
-                mediaOpenerFocusRequester = mediaOpenerFocusRequester,
-                onOpenMediaViewer = {
-                    restoreMediaFocus = true
-                    actions.onOpenMediaViewer()
-                }
-            )
+            CartIconAction(actions.onOpenCart)
+        },
+        bottomBar = {
+            if (state.product != null && !chooseOptions) {
+                ProductPurchaseBar(state, actions, onChooseOptions = { chooseOptions = true })
+            }
         }
-        if (state.mediaViewerOpen) {
-            if (gallery != null) ArtworkMediaViewer(state, actions) else ProductMediaViewer(state, actions)
+    ) { padding ->
+        ProductDetailBody(state, actions, padding, mediaOpener) {
+            restoreMediaFocus = true
+            actions.onOpenMediaViewer()
         }
+    }
+    if (chooseOptions && state.product != null) {
+        ProductChoiceSheet(state, actions, onClose = { chooseOptions = false })
+    }
+    if (state.mediaViewerOpen) {
+        if (gallery != null) ArtworkMediaViewer(state, actions) else ProductMediaViewer(state, actions)
     }
 }
 
 @Composable
-@Suppress("LongParameterList") // Screen, inset and focus contracts are one destination boundary.
 private fun ProductDetailBody(
     state: ProductDetailUiState,
     actions: ProductDetailActions,
     padding: PaddingValues,
-    expandedLayout: Boolean,
-    mediaOpenerFocusRequester: FocusRequester,
-    onOpenMediaViewer: () -> Unit
+    mediaOpener: FocusRequester,
+    onOpenMedia: () -> Unit
 ) {
     val spacing = LocalBrandSpacing.current
-    if (expandedLayout && state.canRenderExpandedProductContent()) {
-        ExpandedProductDetailContent(
-            state = state,
-            actions = actions,
-            padding = padding,
-            mediaOpenerFocusRequester = mediaOpenerFocusRequester,
-            onOpenMediaViewer = onOpenMediaViewer
-        )
-        return
-    }
-    LazyColumn(
-        modifier =
-            Modifier.fillMaxSize()
-                .padding(padding)
-                .consumeDestinationInsets(padding)
-                .testTag(ProductDetailTestTags.CONTENT),
-        contentPadding = PaddingValues(horizontal = spacing.generousDp.dp, vertical = spacing.generousDp.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
-    ) {
-        when {
-            state.loading -> item {
-                LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ProductDetailTestTags.LOADING))
+    val gallery = isGalleryProductPresentation()
+    BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeDestinationInsets(padding)) {
+        val wide = if (gallery) {
+            isGalleryProductLayout(maxWidth, LocalDensity.current.fontScale)
+        } else {
+            isExpandedProductLayout(maxWidth)
+        }
+        val resolving = state.loading || state.notFound || state.failure != null
+        if (wide && !resolving && state.product != null) {
+            Row(
+                Modifier.fillMaxSize().padding(horizontal = spacing.generousDp.dp),
+                horizontalArrangement = Arrangement.spacedBy(spacing.sectionDp.dp)
+            ) {
+                ProductMediaGallery(state, actions, mediaOpener, onOpenMedia, Modifier.weight(1f))
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxHeight().testTag(ProductDetailTestTags.CONTENT),
+                    contentPadding = PaddingValues(vertical = spacing.normalDp.dp)
+                ) {
+                    item { ProductLead(state) }
+                    productInformation(state)
+                }
             }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().testTag(ProductDetailTestTags.CONTENT),
+                contentPadding = PaddingValues(bottom = spacing.generousDp.dp)
+            ) {
+                when {
+                    state.loading -> item {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().testTag(ProductDetailTestTags.LOADING))
+                    }
 
-            state.notFound -> item { ProductNotFound(actions.onBrowse) }
+                    state.notFound -> item { ProductNotFound(actions.onBrowse) }
 
-            state.failure != null -> item {
-                CatalogError(state.failure, actions.onRetry, ProductDetailTestTags.ERROR)
+                    state.failure != null -> item {
+                        CatalogError(state.failure, actions.onRetry, ProductDetailTestTags.ERROR)
+                    }
+
+                    state.product != null -> {
+                        if (!gallery) item { ProductLead(state) }
+                        item { ProductMediaGallery(state, actions, mediaOpener, onOpenMedia) }
+                        if (gallery) item { ProductLead(state) }
+                        productInformation(state)
+                    }
+                }
             }
-
-            state.product != null ->
-                productContent(
-                    state,
-                    actions,
-                    mediaOpenerFocusRequester,
-                    onOpenMediaViewer
-                )
         }
     }
 }
 
-private fun ProductDetailUiState.canRenderExpandedProductContent(): Boolean =
-    product != null && !loading && !notFound && failure == null
-
 @Composable
-@Suppress("LongParameterList", "LongMethod")
-private fun ExpandedProductDetailContent(
-    state: ProductDetailUiState,
-    actions: ProductDetailActions,
-    padding: PaddingValues,
-    mediaOpenerFocusRequester: FocusRequester,
-    onOpenMediaViewer: () -> Unit
-) {
+private fun ProductLead(state: ProductDetailUiState) {
     val product = requireNotNull(state.product)
+    val gallery = isGalleryProductPresentation()
     val spacing = LocalBrandSpacing.current
-    Row(
-        modifier =
-            Modifier.fillMaxSize()
-                .consumeDestinationInsets(padding)
-                .padding(padding.withDestinationSpacing())
-                .testTag(ProductDetailTestTags.CONTENT),
-        horizontalArrangement = Arrangement.spacedBy(spacing.sectionDp.dp)
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = spacing.generousDp.dp, vertical = spacing.normalDp.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
     ) {
-        ProductMediaGallery(
-            state = state,
-            actions = actions,
-            openerFocusRequester = mediaOpenerFocusRequester,
-            onOpenMediaViewer = onOpenMediaViewer,
-            modifier = Modifier.weight(1f)
+        Text(
+            text = product.title,
+            style = if (gallery) {
+                LocalBrandProductTypography.current.title
+            } else {
+                MaterialTheme.typography.headlineMedium
+            },
+            modifier = Modifier.semantics { heading() }.testTag(ProductDetailTestTags.TITLE)
         )
-        Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp),
-                contentPadding = PaddingValues(bottom = spacing.normalDp.dp)
-            ) {
-                item {
-                    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                        Text(
-                            text = product.title,
-                            style = if (isGalleryProductPresentation()) {
-                                LocalBrandProductTypography.current.title
-                            } else {
-                                MaterialTheme.typography.titleLarge
-                            },
-                            modifier =
-                                Modifier.weight(1f)
-                                    .semantics { heading() }
-                                    .testTag(ProductDetailTestTags.TITLE)
-                        )
-                    }
+        PriceBlock(
+            minimumPrice = state.minimumPrice,
+            maximumPrice = state.maximumPrice,
+            currentPrice = state.selectedVariant?.price,
+            compareAtPrice = state.selectedVariant?.compareAtPrice,
+            availabilityText = state.availabilityText(),
+            unavailable = state.hasUnavailableSelection,
+            emphasis = PriceBlockEmphasis.DETAIL,
+            priceTestTag = ProductDetailTestTags.PRICE,
+            priceTextStyle = if (gallery) {
+                LocalBrandProductTypography.current.price
+            } else {
+                MaterialTheme.typography.titleMedium
+            },
+            availabilityTestTag = ProductDetailTestTags.AVAILABILITY
+        )
+    }
+}
+
+private fun LazyListScope.productInformation(state: ProductDetailUiState) {
+    if (state.invalidRequestedVariant) {
+        item {
+            Text(
+                stringResource(R.string.product_variant_changed),
+                color = MaterialTheme.colorScheme.error,
+                modifier = Modifier.padding(
+                    LocalBrandSpacing.current.generousDp.dp
+                ).testTag(ProductDetailTestTags.INVALID_VARIANT)
+            )
+        }
+    }
+    val product = requireNotNull(state.product)
+    if (product.description.isNotBlank()) {
+        item(key = "description") {
+            var expanded by rememberSaveable(product.id) { mutableStateOf(false) }
+            val spacing = LocalBrandSpacing.current
+            val disclosure = stringResource(if (expanded) R.string.state_expanded else R.string.state_collapsed)
+            Column(Modifier.fillMaxWidth().padding(horizontal = spacing.generousDp.dp)) {
+                HorizontalDivider()
+                Row(
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { expanded = !expanded }
+                        .semantics { stateDescription = disclosure }.heightIn(min = 56.dp)
+                        .testTag(ProductDetailTestTags.DESCRIPTION_TOGGLE),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        stringResource(R.string.product_description_title),
+                        Modifier.weight(1f).semantics { heading() },
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Icon(painterResource(R.drawable.ic_expand_more), null, Modifier.rotate(if (expanded) 180f else 0f))
                 }
-                item {
-                    PriceBlock(
-                        minimumPrice = state.minimumPrice,
-                        maximumPrice = state.maximumPrice,
-                        currentPrice = state.selectedVariant?.price,
-                        compareAtPrice = state.selectedVariant?.compareAtPrice,
-                        availabilityText = state.availabilityText(),
-                        unavailable = state.hasUnavailableSelection,
-                        emphasis = PriceBlockEmphasis.DETAIL,
-                        priceTestTag = ProductDetailTestTags.PRICE,
-                        priceTextStyle = if (isGalleryProductPresentation()) {
-                            LocalBrandProductTypography.current.price
+                if (expanded) {
+                    Text(
+                        remember(product.description, product.descriptionHtml) { product.displayDescription() },
+                        style = if (isGalleryProductPresentation()) {
+                            LocalBrandProductTypography.current.body
                         } else {
-                            null
+                            MaterialTheme.typography.bodyLarge
                         },
-                        availabilityTestTag = ProductDetailTestTags.AVAILABILITY
+                        modifier = Modifier.padding(
+                            bottom = spacing.generousDp.dp
+                        ).testTag(ProductDetailTestTags.DESCRIPTION)
                     )
                 }
-                if (state.invalidRequestedVariant) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.product_variant_changed),
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.testTag(ProductDetailTestTags.INVALID_VARIANT)
-                        )
-                    }
-                }
-                state.displayOptions.forEach { option ->
-                    item(key = "expanded-product-option-${option.id}") {
-                        ProductOptionGroup(option, state, actions)
-                    }
-                }
-                if (product.description.isNotBlank()) {
-                    item {
-                        Column(
-                            verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
-                        ) {
-                            Text(
-                                stringResource(R.string.product_description_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                modifier = Modifier.semantics { heading() }
-                            )
-                            Text(
-                                if (isGalleryProductPresentation()) {
-                                    remember(product.description, product.descriptionHtml) {
-                                        product.galleryDescription()
-                                    }
-                                } else {
-                                    product.description
-                                },
-                                style = if (isGalleryProductPresentation()) {
-                                    LocalBrandProductTypography.current.body
-                                } else {
-                                    MaterialTheme.typography.bodyLarge
-                                },
-                                modifier = Modifier.testTag(ProductDetailTestTags.DESCRIPTION)
-                            )
-                        }
-                    }
-                }
+                HorizontalDivider()
             }
-            ProductPurchaseBar(state, actions, includeNavigationBarInset = false)
         }
     }
 }
@@ -339,100 +307,8 @@ private fun ProductNotFound(onBrowse: () -> Unit) {
     )
 }
 
-@Suppress("LongMethod") // LazyListScope order is the product information hierarchy contract.
-private fun LazyListScope.productContent(
-    state: ProductDetailUiState,
-    actions: ProductDetailActions,
-    mediaOpenerFocusRequester: FocusRequester,
-    onOpenMediaViewer: () -> Unit
-) {
-    val product = requireNotNull(state.product)
-    item {
-        ProductMediaGallery(
-            state = state,
-            actions = actions,
-            openerFocusRequester = mediaOpenerFocusRequester,
-            onOpenMediaViewer = onOpenMediaViewer
-        )
-    }
-    item {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top
-        ) {
-            Text(
-                text = product.title,
-                style = if (isGalleryProductPresentation()) {
-                    LocalBrandProductTypography.current.title
-                } else {
-                    MaterialTheme.typography.titleLarge
-                },
-                modifier =
-                    Modifier.weight(1f)
-                        .semantics { heading() }
-                        .testTag(ProductDetailTestTags.TITLE)
-            )
-        }
-    }
-    item {
-        PriceBlock(
-            minimumPrice = state.minimumPrice,
-            maximumPrice = state.maximumPrice,
-            currentPrice = state.selectedVariant?.price,
-            compareAtPrice = state.selectedVariant?.compareAtPrice,
-            availabilityText = state.availabilityText(),
-            unavailable = state.hasUnavailableSelection,
-            emphasis = PriceBlockEmphasis.DETAIL,
-            priceTestTag = ProductDetailTestTags.PRICE,
-            priceTextStyle = if (isGalleryProductPresentation()) {
-                LocalBrandProductTypography.current.price
-            } else {
-                null
-            },
-            availabilityTestTag = ProductDetailTestTags.AVAILABILITY
-        )
-    }
-    if (state.invalidRequestedVariant) {
-        item {
-            Text(
-                text = stringResource(R.string.product_variant_changed),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag(ProductDetailTestTags.INVALID_VARIANT)
-            )
-        }
-    }
-    state.displayOptions.forEach { option ->
-        item(key = "product-option-${option.id}") { ProductOptionGroup(option, state, actions) }
-    }
-    if (product.description.isNotBlank()) {
-        item {
-            val spacing = LocalBrandSpacing.current
-            Column(verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)) {
-                Text(
-                    stringResource(R.string.product_description_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() }
-                )
-                Text(
-                    if (isGalleryProductPresentation()) {
-                        remember(product.description, product.descriptionHtml) { product.galleryDescription() }
-                    } else {
-                        product.description
-                    },
-                    style = if (isGalleryProductPresentation()) {
-                        LocalBrandProductTypography.current.body
-                    } else {
-                        MaterialTheme.typography.bodyLarge
-                    },
-                    modifier = Modifier.testTag(ProductDetailTestTags.DESCRIPTION)
-                )
-            }
-        }
-    }
-}
-
 @Composable
-private fun ProductOptionGroup(
+internal fun ProductOptionGroup(
     option: StorefrontProductOption,
     state: ProductDetailUiState,
     actions: ProductDetailActions
@@ -463,63 +339,75 @@ private fun ProductMediaGallery(
     }
     val media = state.displayMedia
     val index = state.mediaIndex.coerceIn(0, media.lastIndex.coerceAtLeast(0))
-    val spacing = LocalBrandSpacing.current
     val openLabel = stringResource(R.string.product_media_expand)
-    Column(
-        modifier =
-            modifier.fillMaxWidth()
-                .testTag(ProductDetailTestTags.MEDIA)
-    ) {
-        Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth().aspectRatio(1f)) {
-            if (media.isEmpty()) {
-                Box(contentAlignment = Alignment.Center) { Text(stringResource(R.string.product_no_media)) }
-            } else {
+    if (media.isEmpty()) {
+        Box(
+            modifier.fillMaxWidth().heightIn(min = 84.dp).testTag(ProductDetailTestTags.MEDIA),
+            contentAlignment = Alignment.Center
+        ) { Text(stringResource(R.string.product_no_media), style = MaterialTheme.typography.bodyMedium) }
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth().testTag(ProductDetailTestTags.MEDIA)) {
+        val naturalRatio = media.first().let { image ->
+            val width = image.width ?: 0
+            val height = image.height ?: 0
+            if (width > 0 && height > 0) width.toFloat() / height else 1f
+        }
+        val height = (maxWidth / naturalRatio).coerceIn(220.dp, 412.dp)
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            modifier = Modifier.fillMaxWidth().height(height)
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 Box(
-                    Modifier.fillMaxSize()
-                        .focusRequester(openerFocusRequester)
-                        .focusable()
-                        .clickable(
-                            onClickLabel = openLabel,
-                            role = Role.Button,
-                            onClick = onOpenMediaViewer
-                        )
+                    Modifier.fillMaxSize().focusRequester(openerFocusRequester).focusable()
+                        .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpenMediaViewer)
                         .testTag(ProductDetailTestTags.MEDIA_OPEN)
                 ) {
                     key(media.map { it.uri }) {
                         ProductMediaPager(media, index, requireNotNull(state.product).title, actions.onSelectMedia)
                     }
                 }
-            }
-        }
-        if (media.size > 1) {
-            Row(
-                modifier =
-                    Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MediaArrowButton(
-                    onClick = { actions.onSelectMedia(index - 1) },
-                    enabled = index > 0,
-                    contentDescription = stringResource(R.string.product_media_previous),
-                    testTag = ProductDetailTestTags.MEDIA_PREVIOUS
-                )
-                Text(
-                    stringResource(R.string.product_media_position, index + 1, media.size),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(
-                        horizontal = spacing.normalDp.dp,
-                        vertical = spacing.compactDp.dp
-                    )
-                )
-                MediaArrowButton(
-                    onClick = { actions.onSelectMedia(index + 1) },
-                    enabled = index < media.lastIndex,
-                    contentDescription = stringResource(R.string.product_media_next),
-                    rotate = true,
-                    testTag = ProductDetailTestTags.MEDIA_NEXT
-                )
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
+                ) {
+                    IconButton(onClick = onOpenMediaViewer, modifier = Modifier.size(48.dp)) {
+                        Icon(painterResource(R.drawable.ic_artwork_expand), contentDescription = openLabel)
+                    }
+                }
+                if (media.size > 1) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MediaArrowButton(
+                                {
+                                    actions.onSelectMedia(index - 1)
+                                },
+                                index > 0,
+                                stringResource(R.string.product_media_previous),
+                                testTag = ProductDetailTestTags.MEDIA_PREVIOUS
+                            )
+                            Text(
+                                stringResource(R.string.product_media_position, index + 1, media.size),
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                            MediaArrowButton(
+                                {
+                                    actions.onSelectMedia(index + 1)
+                                },
+                                index < media.lastIndex,
+                                stringResource(R.string.product_media_next),
+                                rotate = true,
+                                testTag = ProductDetailTestTags.MEDIA_NEXT
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -541,7 +429,7 @@ private fun ProductMediaPager(media: List<StorefrontMedia>, index: Int, descript
         }
     }
     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-        ProductImage(media[page], description)
+        ProductMediaImage(media[page], description, tagPrefix = "product")
     }
 }
 
@@ -570,16 +458,6 @@ private fun MediaArrowButton(
 }
 
 @Composable
-private fun ProductImage(media: StorefrontMedia, fallbackDescription: String) {
-    AsyncImage(
-        model = media.uri.toASCIIString(),
-        contentDescription = media.altText ?: fallbackDescription,
-        contentScale = ContentScale.Fit,
-        modifier = Modifier.fillMaxSize()
-    )
-}
-
-@Composable
 @Suppress("LongMethod") // Full-screen media, safe controls, Back, and focus form one dialog contract.
 private fun ProductMediaViewer(state: ProductDetailUiState, actions: ProductDetailActions) {
     val media = state.displayMedia
@@ -603,7 +481,12 @@ private fun ProductMediaViewer(state: ProductDetailUiState, actions: ProductDeta
             modifier = Modifier.fillMaxSize().testTag(ProductDetailTestTags.MEDIA_VIEWER)
         ) {
             Box(Modifier.fillMaxSize()) {
-                ProductImage(media[index], requireNotNull(state.product).title)
+                ProductMediaImage(
+                    media[index],
+                    requireNotNull(state.product).title,
+                    onDarkBackground = true,
+                    tagPrefix = "product"
+                )
                 Column(
                     modifier =
                         Modifier.fillMaxSize()
