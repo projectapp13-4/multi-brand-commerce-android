@@ -4,7 +4,6 @@
 package com.gurbakir.mobile.wishlist
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,16 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,25 +29,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.catalog.CatalogPresentation
-import com.gurbakir.mobile.catalog.CatalogProductTile
-import com.gurbakir.mobile.catalog.catalogProductTileMinimumWidth
-import com.gurbakir.mobile.catalog.galleryProductColumnCount
+import com.gurbakir.mobile.catalog.SavedProductRow
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.CommerceStatePanel
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
 import com.gurbakir.mobile.ui.DestinationTitleAlignment
+import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.centeredDestinationContent
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.storefront.CatalogProductSummary
@@ -69,7 +61,7 @@ fun WishlistScreen(
         title = stringResource(R.string.wishlist_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.fillMaxSize().testTag(WishlistTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        titleAlignment = DestinationTitleAlignment.START
     ) { padding ->
         WishlistBody(state, actions, { confirmClear = true }, padding, presentation is CatalogPresentation.Gallery)
     }
@@ -108,15 +100,10 @@ private fun WishlistBody(
 ) {
     val spacing = LocalBrandSpacing.current
     LazyVerticalGrid(
-        columns = if (gallery) {
-            GridCells.Fixed(
-                galleryProductColumnCount(
-                    with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() },
-                    LocalDensity.current.fontScale
-                )
-            )
+        columns = if (LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE) {
+            GridCells.Fixed(1)
         } else {
-            GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale))
+            GridCells.Adaptive(320.dp)
         },
         modifier =
             Modifier.fillMaxSize()
@@ -251,7 +238,7 @@ private fun WishlistPartialError(onRetry: () -> Unit) {
 private fun WishlistEntry(entry: WishlistResolvedEntry, actions: WishlistActions, mutating: Boolean, gallery: Boolean) {
     val product = entry.product
     if (product != null) {
-        CatalogProductTile(
+        SavedProductRow(
             product = product.toCatalogSummary(),
             onClick = { actions.onOpenProduct(entry.productId) },
             wishlist =

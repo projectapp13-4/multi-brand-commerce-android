@@ -4,6 +4,8 @@
 package com.gurbakir.mobile.product
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -31,11 +33,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.waitUntilExactlyOneExists
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.espresso.Espresso.pressBack
@@ -121,8 +125,8 @@ class ProductDetailScreenTest {
     fun incompletePurchaseShowsOneInstructionWithoutRepeatingThePriceRange() {
         setProductContent { ProductDetailScreen(ProductDetailUiState(product = product()), actions()) }
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertIsDisplayed()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertIsDisplayed().assertIsEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
         composeRule.onNodeWithTag(ProductDetailTestTags.AVAILABILITY).assertDoesNotExist()
     }
 
@@ -138,7 +142,7 @@ class ProductDetailScreenTest {
             R.string.product_sold_out
         )
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertTextEquals(unavailable)
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
     }
 
     @Test
@@ -173,8 +177,10 @@ class ProductDetailScreenTest {
             )
         }
         val content = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        openGroup("Size", "Large")
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Large")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Large")).assertIsNotEnabled()
+        openGroup("Color", "Blue")
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Color", "Blue")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Color", "Blue")).assertIsNotEnabled()
 
@@ -185,11 +191,13 @@ class ProductDetailScreenTest {
         assertEquals(1, cleared)
         assertTrue(state.selectedOptions.isEmpty())
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
 
+        openGroup("Size", "Large")
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Large")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Large")).assertIsEnabled()
             .performDeterministicClick()
+        openGroup("Color", "Blue")
         content.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Color", "Blue")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Color", "Blue")).assertIsEnabled()
             .performDeterministicClick()
@@ -227,7 +235,7 @@ class ProductDetailScreenTest {
             )
         }
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
     }
 
     @Test
@@ -238,6 +246,7 @@ class ProductDetailScreenTest {
             addingToCart = true
         )
         setProductContent(fontScale = 2f) { ProductDetailScreen(state, actions(clearSelection = {})) }
+        openGroup("Size", "Small")
         composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
             .performScrollToNode(hasTestTag(ProductDetailTestTags.CLEAR_SELECTION))
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertIsDisplayed()
@@ -251,6 +260,7 @@ class ProductDetailScreenTest {
             selectedOptions = mapOf("Size" to "Small", "Color" to "Red")
         )
         setProductContent { ProductDetailScreen(state, actions()) }
+        openGroup("Size", "Small")
         composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
             .performScrollToNode(hasTestTag(ProductDetailTestTags.option("Size", "Small")))
         composeRule.onNodeWithTag(ProductDetailTestTags.CLEAR_SELECTION).assertDoesNotExist()
@@ -280,6 +290,7 @@ class ProductDetailScreenTest {
             .assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
             .fetchSemanticsNode().boundsInRoot
         assertTrue("The additional option must wrap into a fully visible row", last.top >= first.bottom)
+        openGroup("Color", "Blue")
         list.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Color", "Blue")))
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Color", "Blue")).assertIsNotEnabled()
         val unavailable = InstrumentationRegistry.getInstrumentation().targetContext.getString(
@@ -321,7 +332,7 @@ class ProductDetailScreenTest {
         }
         var state by mutableStateOf(ProductDetailUiState(product = original.copy(media = galleryMedia), mediaIndex = 1))
         val mediaRequests = mutableListOf<Int>()
-        var arrowRequest: Int? = null
+        var thumbnailRequest: Int? = null
         setProductContent {
             ProductDetailScreen(
                 state,
@@ -347,14 +358,14 @@ class ProductDetailScreenTest {
                 "The image must still be displaced when the external request arrives",
                 movingImage.right < viewport.right - 1f
             )
-            composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_PREVIOUS)
+            composeRule.onNodeWithTag(ProductDetailTestTags.thumbnail(0))
                 .performSemanticsAction(SemanticsActions.OnClick) { click ->
                     val before = mediaRequests.size
                     click()
-                    assertEquals("Previous must synchronously issue one media request", before + 1, mediaRequests.size)
-                    arrowRequest = mediaRequests.last()
+                    assertEquals("A thumbnail must synchronously select its image", before + 1, mediaRequests.size)
+                    thumbnailRequest = mediaRequests.last()
                 }
-            assertEquals("Previous must request the page before the original selection", 0, arrowRequest)
+            assertEquals("The first thumbnail must select the first image", 0, thumbnailRequest)
             composeRule.mainClock.advanceTimeByFrame()
             composeRule.mainClock.advanceTimeBy(1_000)
         } finally {
@@ -377,7 +388,7 @@ class ProductDetailScreenTest {
             .performScrollToNode(hasTestTag(ProductDetailTestTags.TITLE))
         composeRule.onNodeWithTag(ProductDetailTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product().id), useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertIsDisplayed()
     }
 
     @Test
@@ -392,7 +403,7 @@ class ProductDetailScreenTest {
         }
         composeRule.onNodeWithTag(ProductDetailTestTags.TITLE).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product().id), useUnmergedTree = true).assertDoesNotExist()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertIsDisplayed()
     }
 
     @Test
@@ -417,6 +428,12 @@ class ProductDetailScreenTest {
             .onNodeWithTag(ProductDetailTestTags.option("Size", "Small"))
             .performDeterministicClick()
         composeRule.waitForIdle()
+        val nextLabel = InstrumentationRegistry.getInstrumentation().targetContext.getString(
+            R.string.product_choose_option,
+            "Color"
+        )
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertTextEquals(nextLabel)
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
         detailList.performScrollToNode(hasTestTag(ProductDetailTestTags.option("Color", "Red")))
         composeRule.waitForIdle()
         composeRule
@@ -429,7 +446,7 @@ class ProductDetailScreenTest {
         composeRule.onNodeWithTag(ProductDetailTestTags.PRICE).assertIsDisplayed()
         composeRule.onNodeWithTag(ProductDetailTestTags.AVAILABILITY).assertDoesNotExist()
         composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed().assertIsEnabled()
-        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertDoesNotExist()
         assertEquals("gid://shopify/ProductVariant/11", state.selectedVariant?.id)
     }
@@ -456,10 +473,17 @@ class ProductDetailScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_VIEWER).assertIsDisplayed()
         composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_CLOSE).assertIsDisplayed()
+        composeRule.onNodeWithTag("artwork-zoom-in").assertIsEnabled().performDeterministicClick()
+        composeRule.onNodeWithTag("artwork-zoom-out").assertIsEnabled()
+        composeRule.onNodeWithTag("artwork-zoom-fit").performDeterministicClick()
+        composeRule.onNodeWithTag("artwork-zoom-out").assertIsNotEnabled()
         pressBack()
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag(ProductDetailTestTags.MEDIA_VIEWER).assertCountEquals(0)
         composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_OPEN).assertIsFocused()
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_EXPAND).performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_CLOSE).performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_EXPAND).assertIsFocused()
         assertEquals(0, state.mediaIndex)
     }
 
@@ -469,13 +493,7 @@ class ProductDetailScreenTest {
 
         composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA).assertIsDisplayed()
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_BAR).assertIsDisplayed()
-        composeRule
-            .onNodeWithTag(ProductDetailTestTags.CONTENT)
-            .performScrollToNode(hasTestTag(ProductDetailTestTags.TITLE))
         composeRule.onNodeWithTag(ProductDetailTestTags.TITLE).assertIsDisplayed()
-        composeRule
-            .onNodeWithTag(ProductDetailTestTags.CONTENT)
-            .performScrollToNode(hasTestTag(ProductDetailTestTags.PRICE))
         composeRule.onNodeWithTag(ProductDetailTestTags.PRICE).assertIsDisplayed()
 
         composeRule
@@ -483,7 +501,7 @@ class ProductDetailScreenTest {
             .performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_BAR).assertIsDisplayed()
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertIsDisplayed()
     }
 
     @Test
@@ -497,29 +515,159 @@ class ProductDetailScreenTest {
     }
 
     @Test
-    fun purchaseBarStacksInstructionAndActionAtTwoHundredPercentText() {
+    fun completingAGroupAtLargeTypeRevealsTheNextActionableValue() {
+        var state by mutableStateOf(ProductDetailUiState(product = product()))
         setProductContent(fontScale = 2f) {
-            ProductDetailScreen(ProductDetailUiState(product = product()), actions())
+            ProductDetailScreen(
+                state,
+                actions(selectOption = { name, value ->
+                    state = state.copy(selectedOptions = state.selectedOptions + (name to value))
+                })
+            )
         }
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Small")).performDeterministicClick()
+        val red = composeRule.onNodeWithTag(ProductDetailTestTags.option("Color", "Red")).assertIsDisplayed()
+        val dock = composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_BAR).fetchSemanticsNode().boundsInRoot
+        val choice = red.fetchSemanticsNode()
+        assertTrue(choice.positionInRoot.y + choice.size.height <= dock.top + 1f)
+        red.performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertDoesNotExist()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed().assertIsEnabled()
+    }
 
-        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
-        val availabilityBounds =
-            composeRule
-                .onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
-        val actionBounds =
-            composeRule
-                .onNodeWithTag(ProductDetailTestTags.ADD_TO_CART)
-                .assertIsDisplayed()
-                .fetchSemanticsNode()
-                .boundsInRoot
+    @Test
+    fun resizingAnOpenViewerBackToCompactRestoresItsOriginalExpandControl() {
+        var wide by mutableStateOf(true)
+        var state by mutableStateOf(ProductDetailUiState(product = product()))
+        composeRule.setContent {
+            CoreTestTheme {
+                val density = LocalDensity.current
+                val widthDensity = if (wide) density.density / 3f else density.density
+                CompositionLocalProvider(LocalDensity provides Density(widthDensity, 1f)) {
+                    ProductDetailScreen(
+                        state,
+                        actions(
+                            openMedia = { state = state.copy(mediaViewerOpen = true) },
+                            closeMedia = { state = state.copy(mediaViewerOpen = false) }
+                        )
+                    )
+                }
+            }
+        }
+        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).performScrollToIndex(2)
+        val expand = composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_EXPAND)
+        expand.performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_VIEWER).assertIsDisplayed()
+        composeRule.runOnIdle { wide = false }
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_CLOSE).performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_VIEWER).assertDoesNotExist()
+        expand.assertIsDisplayed().assertIsFocused()
+    }
+
+    @Test
+    fun productNavigationClearsBothImageOrientationsAndStaysReachableWhileReading() {
+        var product by mutableStateOf(product())
+        var back = 0
+        setProductContent {
+            Box(Modifier.fillMaxWidth().height(540.dp)) {
+                ProductDetailScreen(
+                    ProductDetailUiState(product = product),
+                    actions(setWishlist = { _, _ -> }).copy(onBack = { back++ }),
+                    wishlist = WishlistMembershipUiState()
+                )
+            }
+        }
+        val up = composeRule.onNodeWithTag(ProductDetailTestTags.UP)
+        val image = composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_OPEN)
+        val save = composeRule.onNodeWithTag(WishlistTestTags.toggle(product.id))
         assertTrue(
-            "The action must stack below its disabled-state explanation: " +
-                "instruction=$availabilityBounds action=$actionBounds",
-            availabilityBounds.bottom <= actionBounds.top
+            up.assertHeightIsAtLeast(48.dp).fetchSemanticsNode().boundsInRoot.right <=
+                image.fetchSemanticsNode().boundsInRoot.left + 1f
         )
+        assertTrue(save.fetchSemanticsNode().boundsInRoot.left >= image.fetchSemanticsNode().boundsInRoot.right - 1f)
+        composeRule.runOnIdle {
+            val landscape = product.media.single().let { it.copy(image = it.image.copy(width = 1200, height = 600)) }
+            product = product.copy(media = listOf(landscape))
+        }
+        val fullWidth = image.fetchSemanticsNode().boundsInRoot
+        assertTrue(up.fetchSemanticsNode().boundsInRoot.bottom <= fullWidth.top + 1f)
+        assertTrue(save.fetchSemanticsNode().boundsInRoot.bottom <= fullWidth.top + 1f)
+        val list = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        list.performScrollToIndex(3)
+        val pinned = up.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(pinned.bottom <= list.fetchSemanticsNode().boundsInRoot.top + 1f)
+        up.performDeterministicClick()
+        assertEquals(1, back)
+    }
+
+    @Test
+    fun longerMerchantDescriptionsExpandAndCollapseWithoutLosingParagraphs() {
+        val paragraphs = listOf("First paragraph.", "Second paragraph.", "Third paragraph.", "Fourth paragraph.")
+        val product = product().copy(
+            description = paragraphs.joinToString(""),
+            descriptionHtml = paragraphs.joinToString("") { "<p>$it</p>" }
+        )
+        setProductContent { ProductDetailScreen(ProductDetailUiState(product = product), actions()) }
+        val content = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        val fullDescription = paragraphs.joinToString("\n\n")
+        fun checkReading(full: Boolean) {
+            content.performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
+            val layouts = mutableListOf<TextLayoutResult>()
+            composeRule.onNodeWithTag(ProductDetailTestTags.DESCRIPTION).assertTextEquals(fullDescription)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            assertEquals(full, !layouts.single().hasVisualOverflow)
+        }
+        fun toggle() {
+            content.performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION_MORE))
+            composeRule.onNodeWithTag(ProductDetailTestTags.DESCRIPTION_MORE).assertHeightIsAtLeast(48.dp)
+                .performDeterministicClick()
+        }
+        checkReading(full = false)
+        toggle()
+        checkReading(full = true)
+        toggle()
+        checkReading(full = false)
+    }
+
+    @Test
+    fun shortLandscapePaneReservesCompleteThumbnailControlsBelowTheImage() {
+        val original = product()
+        val other = media().copy(uri = URI("file:///android_asset/second-product-view.png"))
+        val catalogue = original.copy(media = original.media + StorefrontProductMedia("second", other))
+        composeRule.setContent {
+            CoreTestTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density / 3f, 1f)) {
+                    Box(Modifier.fillMaxWidth().height(288.dp)) {
+                        ProductDetailScreen(ProductDetailUiState(product = catalogue), actions())
+                    }
+                }
+            }
+        }
+        val image = composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_OPEN).assertIsDisplayed().fetchSemanticsNode()
+        val thumbnail = composeRule.onNodeWithTag(ProductDetailTestTags.thumbnail(1)).assertHeightIsAtLeast(48.dp)
+            .assertIsDisplayed().fetchSemanticsNode()
+        val viewport = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).fetchSemanticsNode().boundsInRoot
+        assertTrue(image.positionInRoot.y + image.size.height <= thumbnail.positionInRoot.y + 1f)
+        val root = composeRule.onNodeWithTag(ProductDetailTestTags.ROOT).fetchSemanticsNode().boundsInRoot
+        assertTrue(thumbnail.positionInRoot.y + thumbnail.size.height <= root.bottom + 1f)
+        assertTrue(image.boundsInRoot.right <= viewport.left + 1f)
+    }
+
+    @Test
+    fun pendingActionReturnsToItsInlineGroupWithoutSubmittingAtLargeText() {
+        var adds = 0
+        setProductContent(fontScale = 2f) {
+            ProductDetailScreen(ProductDetailUiState(product = product()), actions().copy(onAddToCart = { adds++ }))
+        }
+        val content = composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+        content.performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertHeightIsAtLeast(48.dp)
+            .assertIsEnabled().performDeterministicClick()
+        composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Small")).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertDoesNotExist()
+        assertEquals(0, adds)
     }
 
     @Test
@@ -541,7 +689,7 @@ class ProductDetailScreenTest {
         composeRule.waitForIdle()
 
         assertEquals(true, desiredSaved)
-        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.NEXT_OPTION).assertIsDisplayed()
     }
 
     @Test
@@ -551,6 +699,14 @@ class ProductDetailScreenTest {
         }
 
         composeRule.onNodeWithTag(ProductDetailTestTags.NOT_FOUND).assertIsDisplayed()
+    }
+
+    private fun openGroup(name: String, value: String) {
+        val group = ProductDetailTestTags.group(name)
+        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).performScrollToNode(hasTestTag(group))
+        if (composeRule.onAllNodesWithTag(ProductDetailTestTags.option(name, value)).fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag(group).performDeterministicClick()
+        }
     }
 
     private fun setProductContent(fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {

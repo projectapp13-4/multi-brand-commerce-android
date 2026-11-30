@@ -22,9 +22,11 @@ data class CollectionCatalogPageRequest(
     val handle: String,
     val after: Cursor? = null,
     val sort: CollectionCatalogSort = CollectionCatalogSort.COLLECTION_DEFAULT,
-    val productTypes: Set<String> = emptySet()
+    val productTypes: Set<String> = emptySet(),
+    val limit: Int? = null
 ) {
     fun isValid(): Boolean = handle.matches(Regex("^[a-z0-9][a-z0-9-]{0,254}$")) &&
+        (limit == null || limit in 1..MAX_PAGE_SIZE) &&
         productTypes.size <= MAX_PRODUCT_TYPE_FILTERS &&
         productTypes.all { value ->
             value.isNotBlank() &&

@@ -4,6 +4,7 @@ package com.gurbakir.mobile.home
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -23,14 +24,17 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.gurbakir.mobile.CoreTestTheme
 import com.gurbakir.mobile.captureReviewScreenshot
+import com.gurbakir.mobile.catalog.CatalogTestTags
 import com.gurbakir.mobile.navigateProduct
 import com.gurbakir.mobile.navigation.CollectionRoute
 import com.gurbakir.mobile.performDeterministicClick
+import com.gurbakir.storefront.CatalogProductSummary
 import com.gurbakir.storefront.HomeCollectionSummary
 import com.gurbakir.storefront.HomeProductSummary
 import com.gurbakir.storefront.StorefrontMedia
@@ -215,7 +219,8 @@ class HomeScreenTest {
         composeRule.setContent { CoreTestTheme { HomeScreen(state, "Test", actions) } }
         states.forEach { next ->
             composeRule.runOnIdle { state = next }
-            composeRule.onNodeWithTag(HomeTestTags.LEGAL_SUPPORT).performScrollTo().assertIsDisplayed()
+            composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.LEGAL_SUPPORT))
+            composeRule.onNodeWithTag(HomeTestTags.LEGAL_SUPPORT).assertIsDisplayed()
         }
     }
 
@@ -232,10 +237,63 @@ class HomeScreenTest {
             )
         )
 
-        composeRule.onNodeWithTag(HomeTestTags.collection(COLLECTION_GID)).performScrollTo().performDeterministicClick()
-        composeRule.onNodeWithTag(HomeTestTags.FEATURED_CARD).performScrollTo().performDeterministicClick()
+        val list = composeRule.onNodeWithTag(HomeTestTags.CONTENT)
+        val collectionTag = HomeTestTags.collection(COLLECTION_GID)
+        list.performScrollToNode(hasTestTag(collectionTag))
+        composeRule.onNodeWithTag(collectionTag).performDeterministicClick()
+        list.performScrollToNode(hasTestTag(HomeTestTags.FEATURED_CARD))
+        composeRule.onNodeWithTag(HomeTestTags.FEATURED_CARD).performDeterministicClick()
         assertEquals("current-collection-handle", collection)
         assertEquals(PRODUCT_GID, product)
+    }
+
+    @Test
+    fun galleryDirectoryComposesDistantRowsOnlyWhenApproachedAndRoutesTheScrolledCollection() {
+        val section = collectionSection()
+        val template = section.items.single()
+        val entries = (1..6).map { index ->
+            template.copy(stableId = "entry-$index", summary = template.summary.copy(handle = "collection-$index"))
+        }
+        val state = presentationState(sections = listOf(section.copy(items = entries)))
+        var opened: String? = null
+        composeRule.setContent {
+            CoreTestTheme {
+                val density = LocalDensity.current
+                CompositionLocalProvider(LocalDensity provides Density(density.density, 2f)) {
+                    Box(Modifier.requiredWidth(320.dp).height(380.dp)) {
+                        HomeScreen(
+                            state,
+                            "Test",
+                            HomeActions(refreshContent = {}, openCollection = { opened = it }),
+                            screenPresentation = HomeScreenPresentation.Gallery
+                        )
+                    }
+                }
+            }
+        }
+        val list = composeRule.onNodeWithTag(HomeTestTags.CONTENT)
+        list.performScrollToNode(hasTestTag(HomeTestTags.collection("entry-2")))
+        val finalEntry = HomeTestTags.collection("entry-6")
+        composeRule.onNodeWithTag(finalEntry).assertDoesNotExist()
+        list.performScrollToNode(hasTestTag(finalEntry))
+        composeRule.onNodeWithTag(finalEntry).assertIsDisplayed().performDeterministicClick()
+        assertEquals("collection-6", opened)
+    }
+
+    @Test
+    fun collectionPreviewOpensItsActualProductDirectlyFromHome() {
+        val price = StorefrontMoney(BigDecimal("12.50"), "TRY")
+        val product = CatalogProductSummary(PRODUCT_GID, "one", "First work", true, null, price, price)
+        var opened: String? = null
+        setHome(
+            presentationState().copy(collectionProducts = listOf(product)),
+            HomeActions(refreshContent = {}, openProduct = { opened = it })
+        )
+        composeRule.onNodeWithTag(HomeTestTags.collection(COLLECTION_GID)).assertIsDisplayed()
+        val tag = CatalogTestTags.product(product.handle)
+        composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(tag))
+        composeRule.onNodeWithTag(tag).assertIsDisplayed().performDeterministicClick()
+        assertEquals(PRODUCT_GID, opened)
     }
 
     @Test

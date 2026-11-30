@@ -14,6 +14,7 @@ import com.gurbakir.storefront.StorefrontProductDetail
 import com.gurbakir.storefront.StorefrontProductOption
 import com.gurbakir.storefront.StorefrontProductVariant
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.net.URI
 import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -249,7 +250,7 @@ data class ProductDetailUiState(
         get() {
             val variantImage = selectedVariant?.image
             return (listOfNotNull(variantImage) + product?.media.orEmpty().map { it.image })
-                .distinctBy { it.uri }
+                .distinctBy { URI.create(it.uri.toASCIIString()) }
         }
 
     val minimumPrice: StorefrontMoney?

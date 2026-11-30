@@ -14,22 +14,29 @@ plugins {
 
 spotless {
     kotlin {
-        target("**/*.kt")
-        targetExclude("**/build/**", "**/generated/**", "out/**")
+        target(
+            fileTree(rootDir) {
+                include("**/*.kt")
+                exclude("**/build/**", "**/generated/**", "out/**", ".gradle/**", ".git/**")
+            }
+        )
         ktlint(libs.versions.ktlint.get())
         trimTrailingWhitespace()
         endWithNewline()
     }
     kotlinGradle {
-        target("**/*.gradle.kts")
-        targetExclude("**/build/**", "out/**")
+        target(
+            fileTree(rootDir) {
+                include("**/*.gradle.kts")
+                exclude("**/build/**", "out/**", ".gradle/**", ".git/**")
+            }
+        )
         ktlint(libs.versions.ktlint.get())
         trimTrailingWhitespace()
         endWithNewline()
     }
     format("projectFiles") {
         target("*.md", "*.yml", "*.yaml", "*.toml", ".gitignore", ".gitattributes", ".editorconfig")
-        targetExclude("**/build/**", "docs/preparation/**")
         trimTrailingWhitespace()
         endWithNewline()
     }

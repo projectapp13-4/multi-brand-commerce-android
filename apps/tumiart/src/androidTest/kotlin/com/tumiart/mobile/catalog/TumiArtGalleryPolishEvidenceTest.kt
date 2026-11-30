@@ -123,15 +123,14 @@ class TumiArtGalleryPolishEvidenceTest {
         grid.performScrollToIndex(products.size + 1)
         capture("collection-bottom")
         assertComplete(CatalogTestTags.productPrice(products.last().handle))
-        val price = rule.onNodeWithTag(CatalogTestTags.productPrice(products.last().handle), true)
-            .fetchSemanticsNode().boundsInRoot
-        val bounds = grid.fetchSemanticsNode().boundsInRoot
-        val navigationInset = ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+        val price = rule.onNodeWithTag(CatalogTestTags.productPrice(products.last().handle), true).fetchSemanticsNode()
+        val viewport = grid.fetchSemanticsNode().boundsInWindow
+        val window = rule.activity.window.decorView
+        val navigationInset = ViewCompat.getRootWindowInsets(window)
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
-        assertTrue(
-            "Last complete price can scroll above the system navigation area",
-            price.bottom <= bounds.bottom - navigationInset + 1f
-        )
+        val bottom = price.positionInWindow.y + price.size.height
+        val lastVisibleY = minOf(viewport.bottom, (window.height - navigationInset).toFloat())
+        assertTrue("Complete price must be inside the app viewport", bottom <= lastVisibleY + 1f)
 
         var removed = 0
         show {
@@ -172,6 +171,10 @@ class TumiArtGalleryPolishEvidenceTest {
                 presentation = TumiArtConfiguration.productPresentation
             )
         }
+        rule.onNodeWithTag("product-detail-content").performScrollToNode(hasTestTag("product-detail-description"))
+        val readMore = "product-description-read-more"
+        rule.onNodeWithTag("product-detail-content").performScrollToNode(hasTestTag(readMore))
+        rule.onNodeWithTag(readMore).performClick()
         rule.onNodeWithTag("product-detail-content").performScrollToNode(hasTestTag("product-detail-description"))
         assertComplete("product-detail-description")
         rule.onNodeWithTag("product-detail-add-to-cart").assertIsDisplayed().assertHeightIsAtLeast(48.dp)

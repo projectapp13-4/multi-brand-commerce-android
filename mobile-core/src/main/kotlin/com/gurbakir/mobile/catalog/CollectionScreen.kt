@@ -3,14 +3,12 @@
 
 package com.gurbakir.mobile.catalog
 
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -21,12 +19,11 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -44,6 +41,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,7 +53,6 @@ import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.ui.withDestinationSpacing
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
-import com.gurbakir.mobile.wishlist.WishlistProductAction
 import com.gurbakir.mobile.wishlist.productAction
 import com.gurbakir.storefront.CollectionCatalogSort
 
@@ -207,58 +204,61 @@ private fun LazyGridScope.loadedProductItems(
 
 @Composable
 private fun CollectionControls(state: CollectionUiState, actions: CollectionActions, gallery: Boolean) {
-    val spacing = LocalBrandSpacing.current
-    Column(
+    if (state.loadingInitial || state.notFound || state.initialFailure != null) return
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = pluralStringResource(
-                    R.plurals.collection_loaded_count_compact,
-                    state.products.size,
-                    state.products.size
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically)
-                    .semantics { liveRegion = LiveRegionMode.Polite }
-                    .testTag(CatalogTestTags.COLLECTION_RESULT_COUNT)
-            )
-            CollectionSortAction(state.sort, actions.onSortSelected, gallery)
-        }
+        Text(
+            text = pluralStringResource(
+                R.plurals.collection_loaded_count_compact,
+                state.products.size,
+                state.products.size
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically)
+                .semantics { liveRegion = LiveRegionMode.Polite }.testTag(CatalogTestTags.COLLECTION_RESULT_COUNT)
+        )
         state.productTypeFilter?.let { filter ->
-            Text(
-                filter.label,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
-            ) {
-                filter.values.forEach { value ->
-                    FilterChip(
-                        selected = value.value in state.selectedProductTypes,
-                        onClick = { actions.onProductTypeToggled(value.value) },
-                        label = {
-                            Text(
-                                stringResource(
-                                    R.string.collection_filter_value,
-                                    value.label,
-                                    value.count
-                                )
+            var expanded by remember { mutableStateOf(false) }
+            Box {
+                TextButton(
+                    onClick = { expanded = true },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                        .testTag(CatalogTestTags.COLLECTION_FILTER)
+                ) {
+                    Text(
+                        if (state.selectedProductTypes.isEmpty()) {
+                            filter.label
+                        } else {
+                            stringResource(
+                                R.string.discovery_filter_count,
+                                filter.label,
+                                state.selectedProductTypes.size
                             )
                         },
-                        modifier = Modifier.heightIn(min = if (gallery) 48.dp else 0.dp)
-                            .testTag(CatalogTestTags.filter(value.value))
+                        style = MaterialTheme.typography.labelMedium
                     )
+                }
+                DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                    filter.values.forEach { value ->
+                        val active = value.value in state.selectedProductTypes
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.collection_filter_value, value.label, value.count)) },
+                            trailingIcon = { Checkbox(checked = active, onCheckedChange = null) },
+                            onClick = {
+                                expanded = false
+                                actions.onProductTypeToggled(value.value)
+                            },
+                            modifier = Modifier.semantics { selected = active }
+                                .testTag(CatalogTestTags.filter(value.value))
+                        )
+                    }
                 }
             }
         }
+        CollectionSortAction(state.sort, actions.onSortSelected, gallery)
     }
 }
 

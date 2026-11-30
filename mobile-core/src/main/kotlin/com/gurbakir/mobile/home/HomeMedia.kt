@@ -2,19 +2,16 @@
 
 package com.gurbakir.mobile.home
 
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.ContentScale
-import coil3.compose.AsyncImage
+import com.gurbakir.mobile.ui.CommercePhoto
 import com.gurbakir.storefront.StorefrontMedia
 
 private const val HOME_MEDIA_ASPECT_RATIO = 3f / 4f
@@ -44,17 +41,10 @@ internal fun HomeMedia(
     shape: Shape = RectangleShape
 ) {
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = shape,
         modifier = modifier
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            AsyncImage(
-                model = media.uri.toASCIIString(),
-                contentDescription = media.altText ?: fallbackDescription,
-                contentScale = contentScale,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        CommercePhoto(media, media.altText ?: fallbackDescription, contentScale)
     }
 }

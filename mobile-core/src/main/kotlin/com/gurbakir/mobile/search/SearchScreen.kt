@@ -7,9 +7,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -18,19 +20,13 @@ import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,8 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -54,34 +49,38 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.catalog.CatalogError
+import com.gurbakir.mobile.catalog.CatalogPresentation
 import com.gurbakir.mobile.catalog.CatalogProductTile
 import com.gurbakir.mobile.catalog.catalogProductTileMinimumWidth
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
-import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.DestinationTopBar
+import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.consumeDestinationInsets
-import com.gurbakir.mobile.ui.withDestinationSpacing
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
-import com.gurbakir.mobile.wishlist.WishlistProductAction
 import com.gurbakir.mobile.wishlist.productAction
 
 @Composable
-fun SearchScreen(state: SearchUiState, actions: SearchActions, wishlist: WishlistMembershipUiState? = null) {
+fun SearchScreen(
+    state: SearchUiState,
+    actions: SearchActions,
+    wishlist: WishlistMembershipUiState? = null,
+    presentation: CatalogPresentation = CatalogPresentation.Standard
+) {
     DestinationScaffold(
         title = stringResource(R.string.search_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.testTag(SearchTestTags.ROOT),
         topBar = DestinationTopBar.NONE
     ) { padding ->
-        SearchGrid(state, actions, wishlist, padding)
+        SearchGrid(state, actions, wishlist, padding, presentation is CatalogPresentation.Gallery)
     }
 }
 
@@ -90,111 +89,55 @@ private fun SearchGrid(
     state: SearchUiState,
     actions: SearchActions,
     wishlist: WishlistMembershipUiState?,
-    padding: PaddingValues
+    padding: PaddingValues,
+    gallery: Boolean
 ) {
     val spacing = LocalBrandSpacing.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale)),
-        modifier =
-            Modifier.fillMaxSize()
-                .consumeDestinationInsets(padding)
-                .testTag(SearchTestTags.GRID),
-        contentPadding =
-            padding.withDestinationSpacing(
-                horizontal = spacing.generousDp.dp,
-                vertical = spacing.normalDp.dp
-            ),
-        horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            SearchInput(state, actions)
-        }
-        searchStateItems(state, actions, wishlist)
-    }
-}
-
-@Composable
-private fun SearchInput(state: SearchUiState, actions: SearchActions) {
-    val spacing = LocalBrandSpacing.current
-    val keyboardController = LocalSoftwareKeyboardController.current
-    val focusManager = LocalFocusManager.current
-    val inputLabel = stringResource(R.string.search_input_label)
-    val submit: () -> Unit = {
-        actions.onSubmit()
-        focusManager.clearFocus()
-        keyboardController?.hide()
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = actions.onQueryChanged,
-                modifier =
-                    Modifier.weight(1f)
-                        .semantics { contentDescription = inputLabel }
-                        .testTag(SearchTestTags.INPUT),
-                placeholder = { Text(inputLabel) },
-                trailingIcon = {
-                    if (state.query.isNotBlank()) {
-                        IconButton(
-                            onClick = { actions.onQueryChanged("") },
-                            modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.CLEAR)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search_clear),
-                                contentDescription = stringResource(R.string.search_clear_query)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions =
-                    KeyboardActions(
-                        onSearch = { submit() }
+    val density = LocalDensity.current
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    val pinInput = density.fontScale < LARGE_TEXT_FONT_SCALE && windowHeight >= 360.dp
+    Column(Modifier.fillMaxSize().padding(padding).consumeDestinationInsets(padding)) {
+        if (pinInput) {
+            Column(
+                Modifier.padding(horizontal = spacing.generousDp.dp, vertical = spacing.compactDp.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (WindowInsets.ime.getBottom(density) == 0) {
+                    Text(
+                        stringResource(R.string.search_title),
+                        style = LocalBrandEditorialTypography.current.hero,
+                        modifier = Modifier.semantics { heading() }
                     )
-            )
-            SearchSubmitAction(enabled = state.query.isNotBlank(), onSubmit = submit)
+                }
+                SearchInput(state, actions)
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
-        if (state.isQueryTooShort) {
-            Text(
-                text = stringResource(R.string.search_minimum_length),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier =
-                    Modifier.padding(horizontal = spacing.normalDp.dp)
-                        .testTag(SearchTestTags.TOO_SHORT)
-            )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(density.fontScale)),
+            modifier = Modifier.fillMaxSize().testTag(SearchTestTags.GRID),
+            contentPadding = PaddingValues(horizontal = spacing.generousDp.dp, vertical = spacing.generousDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
+        ) {
+            if (!pinInput) item(span = { GridItemSpan(maxLineSpan) }) { SearchInput(state, actions) }
+            searchStateItems(state, actions, wishlist, gallery)
         }
-    }
-}
-
-@Composable
-private fun SearchSubmitAction(enabled: Boolean, onSubmit: () -> Unit) {
-    FilledIconButton(
-        onClick = onSubmit,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.SUBMIT)
-    ) {
-        Icon(painterResource(R.drawable.ic_nav_search), contentDescription = stringResource(R.string.search_title))
     }
 }
 
 private fun LazyGridScope.searchStateItems(
     state: SearchUiState,
     actions: SearchActions,
-    wishlist: WishlistMembershipUiState?
+    wishlist: WishlistMembershipUiState?,
+    gallery: Boolean
 ) {
     when {
         state.query.isBlank() -> item(span = { GridItemSpan(maxLineSpan) }) {
-            SearchHistory(state, actions)
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                SearchHistory(state, actions)
+                BrowseSearchCollections(actions.onBrowse)
+            }
         }
 
         state.isQueryTooShort -> Unit
@@ -208,17 +151,21 @@ private fun LazyGridScope.searchStateItems(
         }
 
         state.isEmptyResult -> item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(stringResource(R.string.search_empty), modifier = Modifier.testTag(SearchTestTags.EMPTY))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.search_empty), modifier = Modifier.testTag(SearchTestTags.EMPTY))
+                BrowseSearchCollections(actions.onBrowse)
+            }
         }
 
-        state.hasSearched -> loadedSearchItems(state, actions, wishlist)
+        state.hasSearched -> loadedSearchItems(state, actions, wishlist, gallery)
     }
 }
 
 private fun LazyGridScope.loadedSearchItems(
     state: SearchUiState,
     actions: SearchActions,
-    wishlist: WishlistMembershipUiState?
+    wishlist: WishlistMembershipUiState?,
+    gallery: Boolean
 ) {
     item(span = { GridItemSpan(maxLineSpan) }) {
         Text(
@@ -235,7 +182,8 @@ private fun LazyGridScope.loadedSearchItems(
             product,
             onClick = { actions.onOpenProduct(product.id) },
             wishlist =
-                wishlist.productAction(product.id, actions.onSetWishlist)
+                wishlist.productAction(product.id, actions.onSetWishlist),
+            gallery = gallery
         )
     }
     item(span = { GridItemSpan(maxLineSpan) }) {
@@ -253,6 +201,15 @@ private fun LazyGridScope.loadedSearchItems(
                     Text(stringResource(R.string.search_load_more))
                 }
         }
+    }
+}
+
+@Composable
+private fun BrowseSearchCollections(onBrowse: (() -> Unit)?) {
+    if (onBrowse == null) return
+    TextButton(onClick = onBrowse, modifier = Modifier.heightIn(min = 48.dp)) {
+        Text(stringResource(R.string.home_browse_categories))
+        Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(18.dp))
     }
 }
 

@@ -88,7 +88,7 @@ class GurbakirDesignTokensTest {
     }
 
     @Test
-    fun `typography spacing shape and motion match the CP 02 contract`() {
+    fun `retail typography spacing shape and motion match the application design tokens`() {
         val tokens = GurbakirBrand.configuration.designTokens
         val type = tokens.typography
 
@@ -117,13 +117,15 @@ class GurbakirDesignTokensTest {
             )
         )
         assertEquals(
-            listOf(14 to 20, 12 to 16, 11 to 16),
+            listOf(14 to 20, 12 to 16, 12 to 16),
             listOf(
                 type.labelLarge.fontSizeSp to type.labelLarge.lineHeightSp,
                 type.labelMedium.fontSizeSp to type.labelMedium.lineHeightSp,
                 type.labelSmall.fontSizeSp to type.labelSmall.lineHeightSp
             )
         )
+        assertEquals(28 to 34, type.editorialHero.fontSizeSp to type.editorialHero.lineHeightSp)
+        assertEquals(22 to 28, type.editorialTitle.fontSizeSp to type.editorialTitle.lineHeightSp)
         assertTrue(
             listOf(type.bodyLarge, type.bodyMedium, type.bodySmall).all {
                 it.fontWeight == BrandFontWeight.REGULAR

@@ -1,18 +1,48 @@
 package com.gurbakir.mobile.product
 
-import androidx.core.text.HtmlCompat
+import android.graphics.Typeface
+import android.text.Spanned
+import android.text.style.StyleSpan
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.core.text.parseAsHtml
 import com.gurbakir.storefront.StorefrontProductDetail
 
-/** Native text only: retain provider block boundaries without executing HTML, loading images or opening links. */
-internal fun StorefrontProductDetail.galleryDescription(): String {
-    val source = descriptionHtml?.takeIf { it.length <= MAX_DESCRIPTION_HTML_LENGTH } ?: return description
-    val structured = HtmlCompat.fromHtml(source, HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
-    // Use structure only when it describes exactly the same content as the authoritative plain field.
-    // Unsupported markup, omitted content or an over-length plain field falls back without guessing.
-    return structured.takeIf {
-        it.length <= MAX_DESCRIPTION_TEXT_LENGTH && it.contentIdentity() == description.contentIdentity()
-    } ?: description
+/** The provider's plain text remains authoritative. Only matching text may borrow its authored emphasis and breaks. */
+internal fun StorefrontProductDetail.formattedDescription(): AnnotatedString {
+    val source = descriptionHtml?.takeIf { it.length <= MAX_DESCRIPTION_HTML_LENGTH }
+        ?: return AnnotatedString(description)
+    val parsed = source.parseAsHtml { _, tag, text, _ ->
+        if (tag.equals("li", ignoreCase = true) && text.isNotEmpty() && text.last() != '\n') text.append('\n')
+    }
+    val text = parsed.toString().trim()
+    return if (text.length <= MAX_DESCRIPTION_TEXT_LENGTH && text.contentIdentity() == description.contentIdentity()) {
+        parsed.withMerchantEmphasis(text)
+    } else {
+        AnnotatedString(description)
+    }
 }
+
+private fun Spanned.withMerchantEmphasis(text: String): AnnotatedString {
+    val start = indexOf(text)
+    val emphasis = getSpans(0, length, StyleSpan::class.java)
+    return buildAnnotatedString {
+        append(text)
+        emphasis.forEach { span ->
+            val from = (getSpanStart(span) - start).coerceIn(0, text.length)
+            val to = (getSpanEnd(span) - start).coerceIn(from, text.length)
+            if (from < to) addStyle(span.nativeEmphasis(), from, to)
+        }
+    }
+}
+
+private fun StyleSpan.nativeEmphasis(): SpanStyle = SpanStyle(
+    fontWeight = FontWeight.Bold.takeIf { style and Typeface.BOLD != 0 },
+    fontStyle = FontStyle.Italic.takeIf { style and Typeface.ITALIC != 0 }
+)
 
 private fun String.contentIdentity(): String = filterNot { it.isWhitespace() || it == '\u00a0' }
 

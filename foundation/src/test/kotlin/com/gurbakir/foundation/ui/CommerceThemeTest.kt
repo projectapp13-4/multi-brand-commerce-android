@@ -15,11 +15,12 @@ import org.junit.jupiter.api.Test
 
 class CommerceThemeTest {
     @Test
-    fun productRolesInheritLegacyTypographyUnlessTheApplicationOptsIn() {
+    fun productNamesUseEditorialTypeAndCommerceControlsKeepTheirFunctionalFamily() {
         val tokens = typography()
         val fonts = BrandFontFamilies(FontFamily.Monospace, FontFamily.Serif)
         val inherited = tokens.toProductTypography(fonts)
-        assertEquals(tokens.titleLarge.fontSizeSp.sp, inherited.title.fontSize)
+        assertEquals(tokens.headlineSmall.fontSizeSp.sp, inherited.title.fontSize)
+        assertEquals(FontFamily.Serif, inherited.title.fontFamily)
         assertEquals(tokens.titleMedium.fontSizeSp.sp, inherited.price.fontSize)
         val custom = tokens.copy(
             productDetail = com.gurbakir.foundation.config.BrandProductTypographyTokens(
@@ -33,6 +34,8 @@ class CommerceThemeTest {
         val actual = custom.toProductTypography(fonts)
         assertEquals(20.sp, actual.title.fontSize)
         assertEquals(27.sp, actual.title.lineHeight)
+        assertEquals(FontFamily.Serif, actual.title.fontFamily)
+        assertEquals(FontFamily.Monospace, actual.price.fontFamily)
         assertEquals(17.sp, actual.price.fontSize)
         assertEquals(21.sp, actual.body.lineHeight)
         assertEquals(13.sp, actual.option.fontSize)
@@ -134,7 +137,7 @@ class CommerceThemeTest {
             },
             actual.map { it.lineHeight }
         )
-        assertTrue(actual.all { it.fontFamily == FontFamily.SansSerif })
+        assertTrue(actual.all { it.fontFamily == BrandFontFamilies().functional })
         assertEquals(tokens.headlineLarge, tokens.editorialHero)
         assertEquals(tokens.titleLarge, tokens.editorialTitle)
     }

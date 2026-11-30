@@ -12,14 +12,25 @@ import android.content.ContextWrapper
 import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,7 +39,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
@@ -37,7 +47,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
@@ -48,13 +61,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toDrawable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -72,6 +85,7 @@ import com.gurbakir.foundation.config.BrandConfiguration
 import com.gurbakir.foundation.config.PrimaryNavigationDestination
 import com.gurbakir.foundation.ui.BrandFontFamilies
 import com.gurbakir.foundation.ui.CommerceTheme
+import com.gurbakir.foundation.ui.LocalBrandMotion
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.account.AccountActions
 import com.gurbakir.mobile.account.AccountEffect
@@ -97,6 +111,7 @@ import com.gurbakir.mobile.catalog.CollectionScreen
 import com.gurbakir.mobile.catalog.CollectionViewModel
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.home.HomeActions
+import com.gurbakir.mobile.home.HomeRenderedSection
 import com.gurbakir.mobile.home.HomeScreen
 import com.gurbakir.mobile.home.HomeScreenPresentation
 import com.gurbakir.mobile.home.HomeViewModel
@@ -202,7 +217,7 @@ fun MobileCoreApp(
                         collection = { route ->
                             CollectionDestination(navController, route, applicationComposition, catalogPresentation)
                         },
-                        search = { SearchDestination(navController, applicationComposition) },
+                        search = { SearchDestination(navController, applicationComposition, catalogPresentation) },
                         wishlist = { WishlistDestination(navController, applicationComposition, catalogPresentation) },
                         account = { AccountDestination(navController, applicationComposition) },
                         accountDeletion = {
@@ -267,88 +282,54 @@ fun ProductionAppShell(
     val alwaysShowPrimaryLabels = LocalDensity.current.fontScale < LARGE_TEXT_FONT_SCALE
     val useCaption = primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION &&
         !alwaysShowPrimaryLabels && defaultLayoutType == NavigationSuiteType.NavigationBar
-    val navigationItemColors = commerceNavigationItemColors()
-    // Keep the opt-in NavHost owner stable across routes, text sizes and adaptive layouts.
-    if (primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION) {
-        Surface(
-            modifier = modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground
+    Surface(
+        modifier = if (primaryDestination ==
+            null
         ) {
-            NavigationSuiteScaffoldLayout(
-                layoutType =
-                    if (primaryDestination == null) NavigationSuiteType.None else defaultLayoutType,
-                navigationSuite = {
-                    if (primaryDestination != null) {
-                        Column {
-                            if (useCaption) {
-                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                                    Text(
-                                        stringResource(primaryDestination.presentation().accessibilityLabelResourceId),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                            .padding(
-                                                horizontal = LocalBrandSpacing.current.normalDp.dp,
-                                                vertical = LocalBrandSpacing.current.compactDp.dp
-                                            )
-                                            .testTag("production-primary-caption")
-                                    )
-                                }
-                            }
-                            NavigationSuite(layoutType = defaultLayoutType) {
-                                ProductionPrimaryNavigation(
-                                    navController,
-                                    currentDestination,
-                                    applicationComposition,
-                                    alwaysShowLabels = alwaysShowPrimaryLabels,
-                                    showLabels = !useCaption,
-                                    colors = navigationItemColors
-                                )
-                            }
+            modifier
+        } else {
+            modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION)
+        },
+        color = MaterialTheme.colorScheme.background,
+        contentColor = MaterialTheme.colorScheme.onBackground
+    ) {
+        NavigationSuiteScaffoldLayout(
+            layoutType = if (primaryDestination == null) NavigationSuiteType.None else defaultLayoutType,
+            navigationSuite = {
+                if (primaryDestination != null) {
+                    if (defaultLayoutType == NavigationSuiteType.NavigationBar) {
+                        RetailNavigationBar(
+                            destinations = applicationComposition.primaryNavigation.destinations,
+                            selected = primaryDestination,
+                            showLabels = alwaysShowPrimaryLabels,
+                            showCaption = useCaption,
+                            onSelect = { navController.navigatePrimary(it, applicationComposition) }
+                        )
+                    } else {
+                        val navigationItemColors = commerceNavigationItemColors()
+                        NavigationSuite(layoutType = defaultLayoutType) {
+                            ProductionPrimaryNavigation(
+                                navController,
+                                currentDestination,
+                                applicationComposition,
+                                alwaysShowPrimaryLabels,
+                                true,
+                                navigationItemColors
+                            )
                         }
                     }
                 }
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    content()
-                    overlay()
-                }
             }
-        }
-        return
-    }
-    NavigationSuiteScaffold(
-        modifier =
-            modifier.then(
-                if (primaryDestination == null) {
-                    Modifier
-                } else {
-                    Modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION)
-                }
-            ),
-        navigationSuiteItems = {
-            if (primaryDestination != null) {
-                ProductionPrimaryNavigation(
-                    navController,
-                    currentDestination,
-                    applicationComposition,
-                    alwaysShowPrimaryLabels,
-                    true,
-                    navigationItemColors
-                )
-            }
-        },
-        layoutType =
-            if (primaryDestination == null) {
-                NavigationSuiteType.None
+        ) {
+            val insets = if (primaryDestination != null && defaultLayoutType == NavigationSuiteType.NavigationBar) {
+                Modifier.consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
             } else {
-                defaultLayoutType
+                Modifier
             }
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            content()
-            overlay()
+            Box(Modifier.fillMaxSize().then(insets)) {
+                content()
+                overlay()
+            }
         }
     }
 }
@@ -379,7 +360,7 @@ private fun NavigationSuiteScope.ProductionPrimaryNavigation(
     }
 }
 
-private enum class PrimaryDestination(
+internal enum class PrimaryDestination(
     val route: Any,
     val labelResourceId: Int,
     val accessibilityLabelResourceId: Int,
@@ -440,7 +421,10 @@ private enum class PrimaryDestination(
 private fun NavDestination?.primaryDestination(): PrimaryNavigationDestination? =
     PrimaryNavigationDestination.entries.firstOrNull { it.presentation().matches(this) }
 
-private fun PrimaryNavigationDestination.presentation(): PrimaryDestination = when (this) {
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.switchingTabs(): Boolean =
+    initialState.destination.primaryDestination() != null && targetState.destination.primaryDestination() != null
+
+internal fun PrimaryNavigationDestination.presentation(): PrimaryDestination = when (this) {
     PrimaryNavigationDestination.HOME -> PrimaryDestination.HOME
     PrimaryNavigationDestination.CATEGORIES -> PrimaryDestination.CATEGORIES
     PrimaryNavigationDestination.SEARCH -> PrimaryDestination.SEARCH
@@ -478,11 +462,8 @@ private fun HomeDestination(
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
         if (activity?.isChangingConfigurations != true) viewModel.onHomeHidden()
     }
-    val cartViewModel: CartViewModel = hiltViewModel()
-    val cartState by cartViewModel.state.collectAsStateWithLifecycle()
-    val wishlist = if (applicationComposition.capabilities.isEnabled(
-            ApplicationCapability.WISHLIST
-        )
+    val wishlist = if (applicationComposition.capabilities.isEnabled(ApplicationCapability.WISHLIST) &&
+        state.presentation?.renderedSections?.any { it is HomeRenderedSection.FeaturedProduct } == true
     ) {
         wishlistMembership()
     } else {
@@ -510,9 +491,20 @@ private fun HomeDestination(
                 playbackCoordinator = viewModel.playbackCoordinator
             ),
         wishlist = wishlist?.state,
-        cartQuantity = cartState.badgeQuantity,
+        cartQuantity = homeCartQuantity(),
         screenPresentation = homePresentation
     )
+}
+
+@Composable
+private fun homeCartQuantity(): Int {
+    // The cart action is usable immediately. Restore its protected session and badge after the first frame.
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { withFrameNanos { ready = true } }
+    if (!ready) return 0
+    val cart: CartViewModel = hiltViewModel()
+    val state by cart.state.collectAsStateWithLifecycle()
+    return state.badgeQuantity
 }
 
 @Composable
@@ -563,7 +555,11 @@ private fun CollectionDestination(
 }
 
 @Composable
-private fun SearchDestination(navController: NavHostController, applicationComposition: ApplicationComposition) {
+private fun SearchDestination(
+    navController: NavHostController,
+    applicationComposition: ApplicationComposition,
+    catalogPresentation: CatalogPresentation
+) {
     val viewModel: SearchViewModel = hiltViewModel()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val wishlist = if (applicationComposition.capabilities.isEnabled(
@@ -590,9 +586,13 @@ private fun SearchDestination(navController: NavHostController, applicationCompo
                 onClearHistory = viewModel::clearHistory,
                 onHistoryEnabledChanged = viewModel::setHistoryEnabled,
                 onOpenProduct = navController::navigateProduct,
-                onSetWishlist = wishlist?.onSetSaved
+                onSetWishlist = wishlist?.onSetSaved,
+                onBrowse = {
+                    navController.navigatePrimary(PrimaryNavigationDestination.CATEGORIES, applicationComposition)
+                }
             ),
-        wishlist = wishlist?.state
+        wishlist = wishlist?.state,
+        presentation = catalogPresentation
     )
 }
 
@@ -657,7 +657,26 @@ fun ProductionNavHost(
 ) {
     validateCustomerAccountBindings(applicationComposition, customerAccountBindings)
     val capabilities = applicationComposition.capabilities
-    NavHost(navController = navController, startDestination = HomeRoute, modifier = modifier) {
+    val transitionMs = LocalBrandMotion.current.microFeedbackMs
+    NavHost(
+        navController = navController,
+        startDestination = HomeRoute,
+        modifier = modifier,
+        enterTransition = {
+            if (switchingTabs()) {
+                EnterTransition.None
+            } else {
+                fadeIn(tween(transitionMs))
+            }
+        },
+        exitTransition = {
+            if (switchingTabs()) {
+                ExitTransition.None
+            } else {
+                fadeOut(tween(transitionMs))
+            }
+        }
+    ) {
         composable<HomeRoute> { content.home() }
         composable<CategoriesRoute> { content.categories() }
         composable<SearchRoute> {

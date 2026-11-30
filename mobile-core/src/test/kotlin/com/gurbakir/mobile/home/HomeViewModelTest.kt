@@ -1,7 +1,14 @@
 package com.gurbakir.mobile.home
 
+import com.gurbakir.mobile.catalog.HomeCollectionPreview
+import com.gurbakir.storefront.CatalogProductSummary
+import com.gurbakir.storefront.HomeCollectionSummary
+import com.gurbakir.storefront.HomeProductSummary
+import com.gurbakir.storefront.StorefrontMedia
 import com.gurbakir.storefront.StorefrontMediaPolicy
+import com.gurbakir.storefront.StorefrontMoney
 import com.gurbakir.storefront.StorefrontVideoSource
+import java.math.BigDecimal
 import java.net.URI
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -22,12 +29,76 @@ import org.junit.jupiter.api.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeViewModelTest {
+    private val noPreview = HomeCollectionPreview { error("No collection preview expected") }
+
+    @Test
+    fun `collection preview cannot delay Home or publish after refresh replaces its collection`() = runTest {
+        withMainDispatcher(StandardTestDispatcher(testScheduler)) {
+            val homes = mutableListOf<HomeLoadResult>(collectionHome("one"), collectionHome("two"))
+            val repo = QueueRepository(homes, CompletableDeferred())
+            val requests = mutableListOf<String>()
+            val old = CompletableDeferred<List<CatalogProductSummary>>()
+            val vm = HomeViewModel(repo, HomeLoadingClock(), FixedClock(), playbackCoordinator()) { handle ->
+                requests += handle
+                if (handle == "one") old.await() else listOf(previewProduct(handle))
+            }
+            runCurrent()
+            assertFalse(vm.state.value.requestActive)
+            assertEquals("one", vm.state.value.presentation?.collectionForPreview()?.summary?.handle)
+            assertTrue(vm.state.value.collectionProducts.isEmpty())
+
+            vm.refreshContent()
+            runCurrent()
+            old.complete(listOf(previewProduct("old")))
+            runCurrent()
+            assertEquals(listOf("one", "two"), requests)
+            assertEquals(listOf("two"), vm.state.value.collectionProducts.map { it.handle })
+        }
+    }
+
+    @Test
+    fun `Home with existing featured merchandise skips supplemental collection network read`() {
+        val home = collectionHome("collection").presentation
+        val summary = HomeProductSummary("p", "p", "Item", true, null, StorefrontMoney(BigDecimal.ONE, "TRY"))
+        val product = HomeRenderedSection.FeaturedProduct(
+            "product",
+            HomeText.Remote("Feature"),
+            HomeFeaturedItem(summary)
+        )
+        assertNull(home.copy(renderedSections = home.renderedSections + product).collectionForPreview())
+    }
+
+    private fun collectionHome(handle: String): HomeLoadResult.Accepted {
+        val media = StorefrontMedia(URI("https://example.com/cover"), null, 32, 32)
+        val summary = HomeCollectionSummary(handle, handle, handle, media)
+        val item = HomeCollectionItem(handle, HomeText.Remote(handle), summary)
+        val ready = accepted(handle)
+        return ready.copy(
+            presentation = ready.presentation.copy(
+                renderedSections = listOf(
+                    HomeRenderedSection.CollectionGrid("collections", HomeText.Remote("Collections"), listOf(item))
+                )
+            )
+        )
+    }
+
+    private fun previewProduct(handle: String): CatalogProductSummary {
+        val money = StorefrontMoney(BigDecimal.ONE, "TRY")
+        return CatalogProductSummary(handle, handle, handle, true, null, money, money)
+    }
+
     @Test
     fun `healthy manual refresh retains content and prevents overlapping requests`() = runTest {
         withMainDispatcher(StandardTestDispatcher(testScheduler)) {
             val replacement = CompletableDeferred<HomeLoadResult>()
             val repository = QueueRepository(mutableListOf(accepted("initial")), replacement)
-            val viewModel = HomeViewModel(repository, HomeLoadingClock(), FixedClock(), playbackCoordinator())
+            val viewModel = HomeViewModel(
+                repository,
+                HomeLoadingClock(),
+                FixedClock(),
+                playbackCoordinator(),
+                noPreview
+            )
             advanceUntilIdle()
 
             viewModel.refreshContent()
@@ -50,7 +121,7 @@ class HomeViewModelTest {
         withMainDispatcher(StandardTestDispatcher(testScheduler)) {
             val clock = FixedClock(now = 100L)
             val repository = PendingAfterInitial(accepted("fresh", expiresAt = 200L))
-            val viewModel = HomeViewModel(repository, HomeLoadingClock(), clock, playbackCoordinator())
+            val viewModel = HomeViewModel(repository, HomeLoadingClock(), clock, playbackCoordinator(), noPreview)
             runCurrent()
             assertEquals("fresh", viewModel.state.value.presentation?.renderedSections?.single()?.stableId)
 
@@ -80,7 +151,8 @@ class HomeViewModelTest {
                     QueueRepository(mutableListOf(accepted("initial", expiresAt = 200L)), refresh),
                     HomeLoadingClock(),
                     clock,
-                    playbackCoordinator()
+                    playbackCoordinator(),
+                    noPreview
                 )
             runCurrent()
             assertEquals(1, clock.waits)
@@ -106,7 +178,7 @@ class HomeViewModelTest {
                     mutableListOf(acceptedVideo(), accepted("replacement")),
                     CompletableDeferred()
                 )
-            val viewModel = HomeViewModel(repository, HomeLoadingClock(), FixedClock(), coordinator)
+            val viewModel = HomeViewModel(repository, HomeLoadingClock(), FixedClock(), coordinator, noPreview)
             advanceUntilIdle()
             val video = viewModel.state.value.presentation?.renderedSections?.single() as HomeRenderedSection.Video
             val attempt = coordinator.session(video).play()

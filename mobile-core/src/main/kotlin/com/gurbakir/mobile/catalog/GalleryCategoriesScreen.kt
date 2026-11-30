@@ -2,7 +2,6 @@
 
 package com.gurbakir.mobile.catalog
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,10 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -42,12 +36,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.ui.CommercePhoto
 import com.gurbakir.mobile.ui.CommerceSkeleton
 import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.consumeDestinationInsets
@@ -77,9 +70,6 @@ internal fun GalleryCategoriesGrid(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Box(Modifier.padding(bottom = 20.dp)) { GalleryIntroduction(policy.copy) }
-            }
             if (state is CategoriesUiState.Content && sections != null) {
                 sections.featured?.let { item ->
                     item(key = item.stableId, span = { GridItemSpan(maxLineSpan) }) {
@@ -87,6 +77,9 @@ internal fun GalleryCategoriesGrid(
                             GalleryFeatured(item, stacked) { onOpenCollection(item.collection.handle) }
                         }
                     }
+                }
+                item(span = { GridItemSpan(maxLineSpan) }) {
+                    Box(Modifier.padding(bottom = 16.dp)) { GalleryIntroduction(policy.copy) }
                 }
                 items(sections.covers, key = { it.stableId }) { item ->
                     Box(Modifier.padding(bottom = 20.dp)) {
@@ -116,11 +109,6 @@ private fun GalleryIntroduction(copy: CatalogGalleryCopy) {
     // without altering the brand's shared P2 typography or other screens.
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            stringResource(copy.introKicker),
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 16.sp),
-            color = MaterialTheme.colorScheme.primary
-        )
-        Text(
             stringResource(copy.introTitle),
             style = LocalBrandEditorialTypography.current.hero.copy(fontSize = 24.sp, lineHeight = 30.sp),
             modifier = Modifier.testTag(CatalogTestTags.GALLERY_INTRO_TITLE)
@@ -138,48 +126,23 @@ private fun GalleryIntroduction(copy: CatalogGalleryCopy) {
 private fun GalleryFeatured(item: CatalogCategoryItem, stacked: Boolean, onClick: () -> Unit) {
     val modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
         .testTag(CatalogTestTags.category(item.collection.handle))
-    if (stacked) {
-        Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            GalleryMedia(item, Modifier.fillMaxWidth().height(184.dp))
-            GalleryFeaturedCopy(item)
-        }
-    } else {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        GalleryMedia(item, Modifier.fillMaxWidth().heightIn(max = if (stacked) 176.dp else 256.dp).aspectRatio(1.7f))
         Row(
-            modifier,
-            horizontalArrangement = Arrangement.spacedBy(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            GalleryMedia(item, Modifier.weight(.43f).aspectRatio(.88f))
-            Box(Modifier.weight(.57f)) { GalleryFeaturedCopy(item) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                GalleryLabel(item, LocalBrandEditorialTypography.current.hero)
+                Text(
+                    stringResource(R.string.discovery_shop_collection),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.size(24.dp))
         }
-    }
-}
-
-@Composable
-private fun GalleryFeaturedCopy(item: CatalogCategoryItem) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(R.string.gallery_featured),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        GalleryLabel(item, MaterialTheme.typography.titleLarge.copy(fontSize = 18.sp, lineHeight = 24.sp))
-        item.collection.description?.let {
-            Text(
-                it,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE) Int.MAX_VALUE else 4,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Text(
-            stringResource(R.string.gallery_discover),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.border(1.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small)
-                .heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 12.dp)
-        )
     }
 }
 
@@ -187,13 +150,7 @@ private fun GalleryFeaturedCopy(item: CatalogCategoryItem) {
 private fun GalleryCover(item: CatalogCategoryItem, onClick: () -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) {
         Column(
-            Modifier.widthIn(
-                max = if (LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE) {
-                    androidx.compose.ui.unit.Dp.Infinity
-                } else {
-                    136.dp
-                }
-            ).fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .clickable(role = Role.Button, onClick = onClick)
                 .testTag(CatalogTestTags.category(item.collection.handle)),
             verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -206,34 +163,20 @@ private fun GalleryCover(item: CatalogCategoryItem, onClick: () -> Unit) {
 
 @Composable
 private fun GalleryMedia(item: CatalogCategoryItem, modifier: Modifier) {
-    var failed by remember(item.collection.media.uri) { mutableStateOf(false) }
     Surface(
         modifier.testTag(CatalogTestTags.categoryMedia(item.collection.handle)),
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            AsyncImage(
-                model = item.collection.media.uri.toASCIIString(),
-                contentDescription = null,
-                contentScale = if (item.collection.mediaSource == CatalogDiscoveryMediaSource.COLLECTION) {
-                    ContentScale.Crop
-                } else {
-                    ContentScale.Fit
-                },
-                onError = { failed = true },
-                onSuccess = { failed = false },
-                modifier = Modifier.fillMaxSize()
-            )
-            if (failed) {
-                Text(
-                    stringResource(R.string.gallery_image_unavailable),
-                    Modifier.padding(8.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        CommercePhoto(
+            item.collection.media,
+            item.collection.media.altText,
+            if (item.collection.mediaSource == CatalogDiscoveryMediaSource.COLLECTION) {
+                ContentScale.Crop
+            } else {
+                ContentScale.Fit
             }
-        }
+        )
     }
 }
 
@@ -280,6 +223,7 @@ private fun LazyGridScope.galleryContinuation(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            GalleryMedia(item, Modifier.padding(vertical = 6.dp).size(52.dp))
             Box(Modifier.weight(1f)) { GalleryLabel(item, MaterialTheme.typography.bodyLarge) }
             Icon(
                 painterResource(R.drawable.ic_chevron_right),

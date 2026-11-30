@@ -3,17 +3,14 @@
 package com.gurbakir.mobile.product
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
@@ -23,7 +20,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,123 +30,99 @@ import com.gurbakir.foundation.ui.LocalBrandProductTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.cart.CartFailureCategory
 import com.gurbakir.mobile.core.R
-import com.gurbakir.mobile.home.localizedText
+import com.gurbakir.storefront.StorefrontProductOption
 
 @Composable
 internal fun ProductPurchaseBar(
     state: ProductDetailUiState,
     actions: ProductDetailActions,
+    pending: StorefrontProductOption?,
+    onChoose: () -> Unit,
     includeNavigationBarInset: Boolean = true
 ) {
     val spacing = LocalBrandSpacing.current
+    val bottomInset = if (includeNavigationBarInset) {
+        Modifier.windowInsetsPadding(
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
+        )
+    } else {
+        Modifier
+    }
     Surface(
         color = MaterialTheme.colorScheme.surface,
-        modifier =
-            Modifier.fillMaxWidth()
-                .testTag(ProductDetailTestTags.PURCHASE_BAR)
+        modifier = Modifier.fillMaxWidth().testTag(ProductDetailTestTags.PURCHASE_BAR)
     ) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            BoxWithConstraints(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .then(
-                            if (includeNavigationBarInset) {
-                                Modifier.windowInsetsPadding(
-                                    WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
-                                )
-                            } else {
-                                Modifier
-                            }
-                        )
-                        .padding(horizontal = spacing.generousDp.dp, vertical = spacing.normalDp.dp)
+            Column(
+                Modifier.fillMaxWidth().then(
+                    bottomInset
+                ).padding(horizontal = spacing.generousDp.dp, vertical = spacing.compactDp.dp),
+                verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
             ) {
-                val stackContent =
-                    maxWidth < PURCHASE_BAR_COMPACT_WIDTH ||
-                        LocalDensity.current.fontScale >= PURCHASE_BAR_STACK_FONT_SCALE
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
-                ) {
-                    if (stackContent) {
-                        PurchaseSummary(state, Modifier.fillMaxWidth())
-                        AddToCartButton(state, actions, Modifier.fillMaxWidth())
-                    } else {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
-                            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
-                        ) {
-                            PurchaseSummary(state, Modifier.weight(1f))
-                            AddToCartButton(
-                                state,
-                                actions,
-                                Modifier.widthIn(min = PURCHASE_BUTTON_MIN_WIDTH)
-                            )
-                        }
-                    }
-                    ProductCartFeedback(state, actions)
+                ProductCartFeedback(state, actions)
+                PurchaseControl(state, actions, pending, onChoose)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PurchaseControl(
+    state: ProductDetailUiState,
+    actions: ProductDetailActions,
+    pending: StorefrontProductOption?,
+    onChoose: () -> Unit
+) {
+    when {
+        state.purchaseIntent != null -> {
+            val label = if (state.addingToCart) {
+                R.string.product_adding_to_cart
+            } else {
+                R.string.product_add_to_cart
+            }
+            PurchaseAction(
+                stringResource(label),
+                ProductDetailTestTags.ADD_TO_CART,
+                !state.addingToCart,
+                actions.onAddToCart
+            )
+        }
+
+        pending != null && state.product?.variants?.any { it.availableForSale } == true -> {
+            val prompt = if (state.selectedVariant?.availableForSale == false) {
+                stringResource(R.string.product_choose_options)
+            } else {
+                stringResource(R.string.product_choose_option, pending.name)
+            }
+            PurchaseAction(prompt, ProductDetailTestTags.NEXT_OPTION, true, onChoose)
+        }
+
+        else -> Text(
+            stringResource(
+                if (state.product?.availableForSale == false) {
+                    R.string.product_sold_out
+                } else {
+                    R.string.product_unavailable
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PurchaseSummary(state: ProductDetailUiState, modifier: Modifier) {
-    val variant = state.selectedVariant
-    if (variant?.availableForSale == true) {
-        Text(
-            variant.price.localizedText(),
-            style = if (isGalleryProductPresentation()) {
-                LocalBrandProductTypography.current.price
-            } else {
-                MaterialTheme.typography.titleMedium
-            },
-            modifier = modifier.testTag(ProductDetailTestTags.PURCHASE_PRICE)
-        )
-    } else {
-        val missing = state.displayOptions.filter { it.name !in state.selectedOptions }
-        val context = when {
-            state.product?.variants?.none { it.availableForSale } == true ->
-                stringResource(R.string.product_sold_out)
-
-            state.hasUnavailableSelection ->
-                stringResource(R.string.product_unavailable)
-
-            missing.size == 1 -> stringResource(R.string.product_choose_option, missing.single().name)
-
-            else -> stringResource(R.string.product_choose_options)
-        }
-        Text(
-            context,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.testTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
+            ),
+            style = LocalBrandProductTypography.current.action,
+            modifier = Modifier.padding(
+                vertical = LocalBrandSpacing.current.normalDp.dp
+            ).testTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
         )
     }
 }
 
 @Composable
-private fun AddToCartButton(state: ProductDetailUiState, actions: ProductDetailActions, modifier: Modifier) {
+private fun PurchaseAction(label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
     Button(
-        onClick = actions.onAddToCart,
-        enabled = state.purchaseIntent != null && !state.addingToCart,
+        onClick = onClick,
+        enabled = enabled,
         shape = MaterialTheme.shapes.small,
-        modifier = modifier.heightIn(min = MINIMUM_TOUCH_TARGET_SIZE).testTag(ProductDetailTestTags.ADD_TO_CART)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag)
     ) {
-        Text(
-            if (state.addingToCart) {
-                stringResource(R.string.product_adding_to_cart)
-            } else {
-                stringResource(R.string.product_add_to_cart)
-            },
-            style = if (isGalleryProductPresentation()) {
-                LocalBrandProductTypography.current.action
-            } else {
-                MaterialTheme.typography.labelLarge
-            }
-        )
+        Text(label, style = LocalBrandProductTypography.current.action)
     }
 }
 
@@ -200,8 +172,3 @@ private fun ProductDetailUiState.cartFeedbackResource(): Int? = when {
 
     else -> null
 }
-
-private val PURCHASE_BAR_COMPACT_WIDTH = 300.dp
-private val PURCHASE_BUTTON_MIN_WIDTH = 144.dp
-private val MINIMUM_TOUCH_TARGET_SIZE = 48.dp
-private const val PURCHASE_BAR_STACK_FONT_SCALE = 1.5f

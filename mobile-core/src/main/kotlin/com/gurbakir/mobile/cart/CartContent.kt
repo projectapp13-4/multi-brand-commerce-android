@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -15,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
@@ -26,7 +26,12 @@ import com.gurbakir.mobile.home.localizedText
 import com.gurbakir.mobile.ui.CommerceStatePanel
 import com.gurbakir.storefront.CartOwnership
 
-internal fun LazyListScope.cartMessages(state: CartState, checkoutState: CheckoutState, actions: CartActions) {
+internal fun LazyListScope.cartMessages(
+    state: CartState,
+    checkoutState: CheckoutState,
+    actions: CartActions,
+    canRetryCheckout: Boolean
+) {
     if (state.status == CartStatus.LOADING || state.mutation != null || checkoutState.busy) {
         item { LinearProgressIndicator(Modifier.fillMaxWidth().testTag(CartTestTags.LOADING)) }
     }
@@ -52,7 +57,7 @@ internal fun LazyListScope.cartMessages(state: CartState, checkoutState: Checkou
             CheckoutFeedback(
                 state = checkoutState,
                 onContinue = actions.onBrowse,
-                onRetryCheckout = actions.onCheckout,
+                onRetryCheckout = actions.onCheckout.takeIf { canRetryCheckout },
                 onRefresh = actions.onRetry,
                 onCleanup = actions.onRetryCheckoutCleanup
             )
@@ -82,16 +87,11 @@ internal fun LazyListScope.cartStatusContent(
         CartStatus.RESTRICTED ->
             item { RestrictedCart(state.ownership, state.failure, actions.onBrowse, actions.onRetry, onRequestDiscard) }
 
-        CartStatus.ACTIVE -> activeCartContent(state, checkoutState, actions, onRequestDiscard)
+        CartStatus.ACTIVE -> activeCartContent(state, actions, onRequestDiscard)
     }
 }
 
-private fun LazyListScope.activeCartContent(
-    state: CartState,
-    checkoutState: CheckoutState,
-    actions: CartActions,
-    onRequestDiscard: () -> Unit
-) {
+private fun LazyListScope.activeCartContent(state: CartState, actions: CartActions, onRequestDiscard: () -> Unit) {
     val cart = state.cart
     when {
         cart == null -> item { CartInlineFailureBanner(serviceFailure(), actions.onRetry) }
@@ -105,13 +105,15 @@ private fun LazyListScope.activeCartContent(
             items(cart.lines) { line ->
                 CartLineCard(line, state.mutation != null, actions)
             }
-            item { CartTotals(cart) }
-            item {
-                CheckoutPanel(
-                    enabled = state.mutation == null && !checkoutState.busy &&
-                        checkoutState.status != CheckoutStatus.CLEANUP_REQUIRED,
-                    onCheckout = actions.onCheckout
-                )
+            item { CartSubtotal(cart) }
+            if (cart.lines.any { !it.availableForSale } && state.failure == null) {
+                item {
+                    TextButton(
+                        onClick = actions.onRetry,
+                        enabled = state.mutation == null,
+                        modifier = Modifier.testTag(CartTestTags.RETRY)
+                    ) { Text(stringResource(R.string.cart_refresh)) }
+                }
             }
             item {
                 TextButton(
@@ -127,20 +129,23 @@ private fun LazyListScope.activeCartContent(
 }
 
 @Composable
-private fun CartTotals(cart: CartSummary) {
+private fun CartSubtotal(cart: CartSummary) {
     val spacing = LocalBrandSpacing.current
     Column(
-        modifier = Modifier.fillMaxWidth().testTag(CartTestTags.TOTAL),
+        modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
     ) {
-        HorizontalDivider()
         CartTotalRow(stringResource(R.string.cart_subtotal), cart.subtotal.localizedText())
-        CartTotalRow(
-            stringResource(R.string.cart_estimated_total),
-            cart.total.localizedText(),
-            emphasized = true
+        Text(
+            stringResource(R.string.cart_totals_estimate_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Text(stringResource(R.string.cart_totals_estimate_notice))
+        Text(
+            stringResource(R.string.checkout_external_context),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -149,6 +154,7 @@ private fun EmptyCart(onBrowse: () -> Unit) {
     CommerceStatePanel(
         title = stringResource(R.string.cart_empty),
         body = stringResource(R.string.cart_empty_body),
+        icon = painterResource(R.drawable.ic_account_cart),
         primaryActionLabel = stringResource(R.string.cart_continue_shopping),
         onPrimaryAction = onBrowse,
         primaryActionTestTag = CartTestTags.BROWSE,

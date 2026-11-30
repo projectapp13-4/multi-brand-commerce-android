@@ -3,22 +3,28 @@
 package com.gurbakir.mobile.product
 
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -53,94 +60,152 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.storefront.StorefrontMedia
 
 @Composable
-internal fun ArtworkMediaGallery(
+internal fun ProductGallery(
     state: ProductDetailUiState,
     actions: ProductDetailActions,
-    opener: FocusRequester,
-    onOpen: () -> Unit,
-    modifier: Modifier = Modifier
+    focus: ProductGalleryFocus,
+    navigation: (@Composable BoxScope.(Boolean) -> Unit)? = null
 ) {
     val media = state.displayMedia
     val index = state.mediaIndex.coerceIn(0, media.lastIndex.coerceAtLeast(0))
-    val first = state.product?.media?.firstOrNull()?.image ?: media.firstOrNull()
     val openLabel = stringResource(R.string.product_media_expand)
-    val density = LocalDensity.current
-    val windowHeight = LocalWindowInfo.current.containerSize.height
-    val insets = WindowInsets.safeDrawing
-    val usableHeight = with(density) {
-        (windowHeight - insets.getTop(this) - insets.getBottom(this)).coerceAtLeast(0).toDp()
+    val onOpen: (FocusRequester) -> Unit = { opener ->
+        focus.openedBy = opener
+        actions.onOpenMediaViewer()
     }
-    BoxWithConstraints(modifier.fillMaxWidth().testTag(ProductDetailTestTags.MEDIA)) {
-        val desiredHeight = artworkGalleryHeight(
-            maxWidth,
-            first?.width,
-            first?.height,
-            usableHeight
-        )
-        val matHeight = if (constraints.hasBoundedHeight) {
-            desiredHeight.coerceAtMost((maxHeight - 48.dp).coerceAtLeast(48.dp))
-        } else {
-            desiredHeight
+    if (media.isEmpty()) {
+        Box(
+            Modifier.fillMaxWidth().height(88.dp).testTag(ProductDetailTestTags.MEDIA),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(stringResource(R.string.product_no_media), Modifier.testTag("artwork-media-empty"))
         }
+        return
+    }
+    val density = LocalDensity.current
+    val windowHeight = with(density) { LocalWindowInfo.current.containerSize.height.toDp() }
+    BoxWithConstraints(Modifier.fillMaxWidth().testTag(ProductDetailTestTags.MEDIA)) {
+        val width = maxWidth
+        val bounded = constraints.hasBoundedHeight
         Column {
+            // Reserve the rail's measured height before allocating the rest to the wide photograph.
+            val imageSize = if (bounded) {
+                Modifier.weight(1f, fill = false).heightIn(max = 560.dp)
+            } else {
+                val fraction = if (density.fontScale >= 1.5f) 0.31f else 0.43f
+                val first = state.product?.media?.firstOrNull()?.image ?: media.first()
+                val fittedHeight = artworkGalleryHeight(width, first.width, first.height, windowHeight)
+                Modifier.height(minOf(fittedHeight, windowHeight * fraction).coerceIn(132.dp, 340.dp))
+            }
+            val active = media[index]
+            val horizontal = (active.width ?: 0) > (active.height ?: Int.MAX_VALUE)
+            val safeImage = when {
+                navigation == null -> Modifier
+                horizontal -> Modifier.padding(top = 48.dp)
+                else -> Modifier.padding(horizontal = 52.dp)
+            }
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = MaterialTheme.shapes.small,
-                modifier = Modifier.fillMaxWidth().height(matHeight)
+                modifier = Modifier.fillMaxWidth().then(imageSize)
             ) {
-                if (media.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Text(stringResource(R.string.product_no_media), Modifier.testTag("artwork-media-empty"))
-                    }
-                } else {
+                Box(Modifier.fillMaxSize()) {
                     Box(
-                        Modifier.fillMaxSize().focusRequester(opener).focusable()
-                            .clickable(onClickLabel = openLabel, role = Role.Button, onClick = onOpen)
+                        Modifier.fillMaxSize().then(safeImage).focusRequester(focus.photograph).focusable()
+                            .clickable(onClickLabel = openLabel, role = Role.Button) { onOpen(focus.photograph) }
                             .testTag(ProductDetailTestTags.MEDIA_OPEN)
                     ) {
                         key(media.map { it.uri }) {
                             ArtworkPager(media, index, requireNotNull(state.product).title, actions.onSelectMedia)
                         }
                     }
+                    navigation?.invoke(this, horizontal)
                 }
             }
-            if (media.isNotEmpty()) {
-                ArtworkGalleryControls(index, media.size, actions.onSelectMedia, onOpen)
-            }
+            ProductGalleryRail(media, index, actions.onSelectMedia, focus.expand, onOpen)
         }
     }
 }
 
 @Composable
-private fun ArtworkGalleryControls(index: Int, count: Int, onSelect: (Int) -> Unit, onOpen: () -> Unit) {
-    val openLabel = stringResource(R.string.product_media_expand)
+private fun ProductGalleryRail(
+    media: List<StorefrontMedia>,
+    index: Int,
+    onSelect: (Int) -> Unit,
+    expand: FocusRequester,
+    onOpen: (FocusRequester) -> Unit
+) {
+    val strip = rememberLazyListState()
+    LaunchedEffect(media, index) {
+        val visible = strip.layoutInfo.visibleItemsInfo
+        if (media.size > 1 && visible.none { it.index == index }) strip.scrollToItem(index)
+    }
     Row(
-        Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        ArtworkMediaArrow(false, index > 0) { onSelect(index - 1) }
-        Text(
-            stringResource(R.string.product_media_position, index + 1, count),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .semantics { liveRegion = LiveRegionMode.Polite }
-                .testTag("artwork-media-count")
-        )
-        IconButton(onClick = onOpen, modifier = Modifier.size(48.dp)) {
-            Icon(painterResource(R.drawable.ic_artwork_expand), openLabel, Modifier.size(20.dp))
+        if (media.size > 1) {
+            LazyRow(
+                state = strip,
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                itemsIndexed(media, key = { _, item -> item.uri.toASCIIString() }) { page, item ->
+                    ProductThumbnail(item, page, media.size, page == index) { onSelect(page) }
+                }
+            }
+            Text(
+                stringResource(R.string.product_media_position, index + 1, media.size),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("artwork-media-count")
+            )
+        } else {
+            Spacer(Modifier.weight(1f))
         }
-        ArtworkMediaArrow(true, index < count - 1) { onSelect(index + 1) }
+        IconButton(
+            onClick = { onOpen(expand) },
+            modifier = Modifier.focusRequester(expand).focusProperties { canFocus = true }
+                .size(48.dp).testTag(ProductDetailTestTags.MEDIA_EXPAND)
+        ) {
+            Icon(painterResource(R.drawable.ic_artwork_expand), stringResource(R.string.product_media_expand))
+        }
+    }
+}
+
+@Composable
+private fun ProductThumbnail(media: StorefrontMedia, index: Int, count: Int, selected: Boolean, onSelect: () -> Unit) {
+    var failed by remember(media.uri) { mutableStateOf(false) }
+    val position = stringResource(R.string.product_media_position, index + 1, count)
+    val announcement = listOfNotNull(position, media.altText?.takeIf { it.isNotBlank() }).joinToString(", ")
+    val border = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant
+    val shape = MaterialTheme.shapes.extraSmall
+    Box(
+        Modifier.size(50.dp).selectable(selected, role = Role.Tab, onClick = onSelect)
+            .semantics { contentDescription = announcement }.testTag(ProductDetailTestTags.thumbnail(index))
+            .border(if (selected) 2.dp else 1.dp, border, shape).padding(3.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        if (failed) {
+            Text((index + 1).toString(), style = MaterialTheme.typography.labelMedium)
+        } else {
+            AsyncImage(
+                model = media.uri.toASCIIString(),
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize(),
+                onError = { failed = true }
+            )
+        }
     }
 }
 
@@ -156,7 +221,7 @@ private fun ArtworkPager(media: List<StorefrontMedia>, index: Int, title: String
         snapshotFlow { pager.settledPage }.collect { if (it != currentIndex) currentOnSelect(it) }
     }
     HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
-        ArtworkImage(media[page], title, Modifier.padding(LocalBrandSpacing.current.normalDp.dp))
+        ArtworkImage(media[page], title)
     }
 }
 
@@ -171,7 +236,8 @@ internal fun ArtworkImage(
     var attempt by remember(media.uri) { mutableIntStateOf(0) }
     var loading by remember(media.uri, attempt) { mutableStateOf(true) }
     var failed by remember(media.uri, attempt) { mutableStateOf(false) }
-    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    val painted = if (!loading && !failed) Modifier.testTag("product-image-ready") else Modifier
+    Box(modifier.fillMaxSize().then(painted), contentAlignment = Alignment.Center) {
         key(media.uri, attempt) {
             // AsyncImage resolves decode size from its constraints; zoom never requests original size.
             AsyncImage(
@@ -201,7 +267,11 @@ internal fun ArtworkImage(
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .testTag("artwork-image-error")
             ) {
-                Text(stringResource(R.string.artwork_image_failed), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.artwork_image_failed),
+                    color = if (onDarkBackground) Color.White else MaterialTheme.colorScheme.onSurface,
+                    style = MaterialTheme.typography.bodyMedium
+                )
                 TextButton(
                     onClick = { attempt++ },
                     colors = ButtonDefaults.textButtonColors(

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.gurbakir.account.CustomerProfileField
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.DestinationLevel
@@ -105,8 +107,11 @@ private fun ProfileScreenContent(
     ) {
         item {
             Text(
-                text = stringResource(R.string.profile_heading),
-                style = MaterialTheme.typography.titleMedium,
+                text = listOf(state.originalFirstName, state.originalLastName)
+                    .filter(String::isNotBlank)
+                    .joinToString(" ")
+                    .ifBlank { stringResource(R.string.profile_heading) },
+                style = LocalBrandEditorialTypography.current.hero,
                 modifier = Modifier.semantics { heading() }
             )
         }
@@ -178,16 +183,18 @@ private fun ProfileForm(
             focusRequester = lastNameFocus,
             keyboardAction = focusManager::clearFocus
         )
-        Text(
-            stringResource(R.string.profile_unsaved_explanation),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (state.dirty) {
+            Text(
+                stringResource(R.string.profile_unsaved_explanation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Button(
             onClick = actions.onSave,
             enabled = state.canSave,
             shape = MaterialTheme.shapes.small,
-            modifier = Modifier.fillMaxWidth().testTag(ProfileTestTags.SAVE)
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(ProfileTestTags.SAVE)
         ) {
             Text(stringResource(R.string.profile_save))
         }

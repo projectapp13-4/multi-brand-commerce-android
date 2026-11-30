@@ -1,0 +1,4 @@
+<resources>
+    <string name="product_read_description">Read full description</string>
+    <string name="product_show_less">Show less</string>
+</resources>

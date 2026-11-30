@@ -30,6 +30,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -89,7 +90,7 @@ class TumiArtArtworkEvidenceTest {
                     capture("$label-art", requireImage = true)
                     details().performScrollToNode(hasTestTag("product-detail-title"))
                     capture("$label-label")
-                    details().performScrollToNode(hasTestTag("product-detail-description"))
+                    openDescriptionWhenNeeded()
                     capture("$label-details")
                 }
             }
@@ -198,7 +199,7 @@ class TumiArtArtworkEvidenceTest {
                 details().performScrollToNode(hasTestTag("product-detail-title"))
                 capture("$label-unselected")
                 show(width, scale, dark, locale) { Screen(state) }
-                details().performScrollToNode(hasTestTag("product-detail-description"))
+                openDescriptionWhenNeeded()
                 capture("$label-selected")
             }
         }
@@ -233,9 +234,9 @@ class TumiArtArtworkEvidenceTest {
         }
         val layout = layouts.single()
         assertTrue(!layout.hasVisualOverflow)
-        val titlePixels = with(layout.layoutInput.density) { 20.sp.toPx() }
+        val titlePixels = with(layout.layoutInput.density) { layout.layoutInput.style.fontSize.toPx() }
         capture("$label-title")
-        details().performScrollToNode(hasTestTag("product-detail-description"))
+        openDescriptionWhenNeeded()
         capture("$label-details")
         rule.runOnIdle { nativeState = state.copy(mediaViewerOpen = true) }
         rule.waitForIdle()
@@ -254,9 +255,18 @@ class TumiArtArtworkEvidenceTest {
                 .put("heightDp", configuration.screenHeightDp).put("densityDpi", configuration.densityDpi)
                 .put("locale", locale).put("systemFontScale", configuration.fontScale)
                 .put("composeFontScale", layout.layoutInput.density.fontScale)
-                .put("title20spPixels", titlePixels)
+                .put("titlePixels", titlePixels)
                 .put("sourceDigest", arguments.getString("sourceDigest", "UNRECORDED")).toString(2)
         )
+    }
+
+    private fun openDescriptionWhenNeeded() {
+        details().performScrollToNode(hasTestTag("product-detail-description"))
+        if (rule.onAllNodesWithTag("product-description-read-more").fetchSemanticsNodes().isNotEmpty()) {
+            details().performScrollToNode(hasTestTag("product-description-read-more"))
+            rule.onNodeWithTag("product-description-read-more").performClick()
+            details().performScrollToNode(hasTestTag("product-detail-description"))
+        }
     }
 
     private fun details() = rule.onNode(

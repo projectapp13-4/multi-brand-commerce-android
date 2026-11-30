@@ -3,10 +3,17 @@
 
 package com.gurbakir.mobile.cart
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -17,6 +24,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gurbakir.mobile.CoreTestTheme
@@ -251,14 +259,14 @@ class CartScreenTest {
 
         composeRule
             .onNodeWithTag(CartTestTags.CHECKOUT)
-            .performScrollTo()
+            .assertIsDisplayed()
             .performClick()
         composeRule.waitForIdle()
 
         assertTrue(checkoutStarted)
         val content = composeRule.onNodeWithTag(CartTestTags.CONTENT).fetchSemanticsNode().boundsInRoot
         val checkout = composeRule.onNodeWithTag(CartTestTags.CHECKOUT).fetchSemanticsNode().boundsInRoot
-        assertTrue("Checkout must remain entirely within the safe scroll viewport", checkout.bottom <= content.bottom)
+        assertTrue("Checkout must sit below the scrollable items", checkout.top >= content.bottom)
     }
 
     @Test
@@ -276,22 +284,53 @@ class CartScreenTest {
     }
 
     @Test
-    fun largeTextCheckoutScrollsEntirelyIntoTheSafeViewportAndReceivesANativeClick() {
+    fun largeTextCheckoutRemainsDockedWhileTheReceiptScrollsAndReceivesANativeClick() {
         var checkoutStarted = false
         val line = line(quantity = 1, CartQuantityRule(minimum = 1, maximum = null, increment = 1))
         setCartContent(fontScale = 2f) {
             CartScreen(activeState(line), actions(checkout = { checkoutStarted = true }))
         }
-        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.CHECKOUT))
-        val checkout = composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performScrollTo()
+        val checkout = composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed()
+        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.DISCARD))
         val viewport = composeRule.onNodeWithTag(CartTestTags.CONTENT).fetchSemanticsNode().boundsInRoot
+        val root = composeRule.onNodeWithTag(CartTestTags.ROOT).fetchSemanticsNode().boundsInRoot
         val button = checkout.assertIsDisplayed().fetchSemanticsNode().boundsInRoot
-        assertTrue("The complete checkout control must fit above the gesture area", button.bottom <= viewport.bottom)
-        assertTrue("The checkout control must fit below the header", button.top >= viewport.top)
+        assertTrue("The complete checkout control must fit above the gesture area", button.bottom <= root.bottom)
+        assertTrue("The checkout control must stay below the item viewport", button.top >= viewport.bottom)
         checkout.performClick()
         composeRule.waitForIdle()
         assertTrue(checkoutStarted)
         captureReviewScreenshot("cart-checkout-safe-large-text", composeRule)
+    }
+
+    @Test
+    fun shortViewportCanScrollFromBagItemsToTheSingleCheckoutAction() {
+        val line = line(quantity = 1, CartQuantityRule(minimum = 1, maximum = null, increment = 1))
+        var started = false
+        setCartContent(fontScale = 2f) {
+            Box(Modifier.height(360.dp)) {
+                CartScreen(activeState(line), actions(checkout = { started = true }))
+            }
+        }
+        val list = composeRule.onNodeWithTag(CartTestTags.CONTENT)
+        list.performScrollToNode(hasTestTag(CartTestTags.increase(line.productId)))
+        composeRule.onNodeWithTag(CartTestTags.increase(line.productId)).performScrollTo().assertIsDisplayed()
+        list.performScrollToNode(hasTestTag(CartTestTags.CHECKOUT))
+        composeRule.onAllNodesWithTag(CartTestTags.CHECKOUT).assertCountEquals(1)
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).performScrollTo().assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertTrue(started) }
+    }
+
+    @Test
+    fun unavailableBagLineOffersRefreshAndBlocksCheckout() {
+        val line = line(quantity = 1, CartQuantityRule(minimum = 1, maximum = null, increment = 1))
+            .copy(availableForSale = false)
+        var refreshed = 0
+        setCartContent { CartScreen(activeState(line), actions(retry = { refreshed++ })) }
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed().assertIsNotEnabled()
+        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.RETRY))
+        composeRule.onNodeWithTag(CartTestTags.RETRY).performDeterministicClick()
+        composeRule.runOnIdle { assertEquals(1, refreshed) }
     }
 
     @Test
@@ -314,10 +353,35 @@ class CartScreenTest {
         }
 
         composeRule.onNodeWithTag(CartTestTags.ERROR).assertIsDisplayed()
-        composeRule.onNodeWithText("No current cart is shown", substring = true).assertIsDisplayed()
+        val latestCartMessage = InstrumentationRegistry.getInstrumentation().targetContext.getString(
+            R.string.cart_error_not_retained
+        )
+        composeRule.onNodeWithText(latestCartMessage).assertIsDisplayed()
         composeRule.onNodeWithTag(CartTestTags.RETRY).performDeterministicClick()
         composeRule.waitForIdle()
         assertEquals(1, retried)
+    }
+
+    @Test
+    fun cancellationFollowedByAnUnavailableLineOffersCartRefreshAndHidesCheckoutRetry() {
+        val line = line(quantity = 1, CartQuantityRule(minimum = 1, maximum = null, increment = 1))
+        var cart by mutableStateOf(activeState(line))
+        var refreshes = 0
+        setCartContent {
+            CartScreen(
+                cart,
+                actions(retry = { refreshes++ }),
+                checkoutState = CheckoutState(status = CheckoutStatus.CANCELLED, cartRetained = true)
+            )
+        }
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT_FEEDBACK_ACTION).assertIsDisplayed()
+        composeRule.runOnIdle { cart = activeState(line.copy(availableForSale = false)) }
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT_FEEDBACK).assertIsDisplayed()
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT_FEEDBACK_ACTION).assertDoesNotExist()
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertDoesNotExist()
+        composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(CartTestTags.RETRY))
+        composeRule.onNodeWithTag(CartTestTags.RETRY).performDeterministicClick()
+        assertEquals(1, refreshes)
     }
 
     @Test
@@ -341,6 +405,7 @@ class CartScreenTest {
             )
         }
 
+        composeRule.onAllNodesWithTag(CartTestTags.CHECKOUT).assertCountEquals(0)
         composeRule.onNodeWithTag(CartTestTags.CHECKOUT_FEEDBACK).assertIsDisplayed()
         composeRule
             .onNodeWithTag(CartTestTags.CHECKOUT_FEEDBACK_ACTION)

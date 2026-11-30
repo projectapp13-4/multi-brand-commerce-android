@@ -134,5 +134,7 @@ private fun mobileTypographyTokens(): BrandTypographyTokens = BrandTypographyTok
     bodySmall = BrandTextStyleTokens(12, 16, BrandFontWeight.REGULAR),
     labelLarge = BrandTextStyleTokens(14, 20, BrandFontWeight.MEDIUM),
     labelMedium = BrandTextStyleTokens(12, 16, BrandFontWeight.MEDIUM),
-    labelSmall = BrandTextStyleTokens(11, 16, BrandFontWeight.MEDIUM)
+    labelSmall = BrandTextStyleTokens(12, 16, BrandFontWeight.MEDIUM),
+    editorialHero = BrandTextStyleTokens(28, 34, BrandFontWeight.REGULAR),
+    editorialTitle = BrandTextStyleTokens(22, 28, BrandFontWeight.REGULAR)
 )

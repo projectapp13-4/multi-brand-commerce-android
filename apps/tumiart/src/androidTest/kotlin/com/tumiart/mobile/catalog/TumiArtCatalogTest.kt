@@ -181,6 +181,8 @@ class TumiArtCatalogTest {
         content {
             CategoriesScreen(CategoriesUiState.Content(categories(), null), {}, {}, presentation = policy)
         }
+        rule.onNodeWithTag(CatalogTestTags.CATEGORIES_GRID)
+            .performScrollToNode(hasTestTag(CatalogTestTags.GALLERY_INTRO_BODY))
         val title = rule.onNodeWithTag(CatalogTestTags.GALLERY_INTRO_TITLE, useUnmergedTree = true)
         val body = rule.onNodeWithTag(CatalogTestTags.GALLERY_INTRO_BODY, useUnmergedTree = true)
         val titleLayouts = mutableListOf<TextLayoutResult>()
@@ -194,6 +196,8 @@ class TumiArtCatalogTest {
         content(scale = 2f, dark = true) {
             CategoriesScreen(CategoriesUiState.Content(categories(), null), {}, {}, presentation = policy)
         }
+        rule.onNodeWithTag(CatalogTestTags.CATEGORIES_GRID)
+            .performScrollToNode(hasTestTag(CatalogTestTags.GALLERY_INTRO_TITLE))
         val largeTitleLayouts = mutableListOf<TextLayoutResult>()
         rule.onNodeWithTag(CatalogTestTags.GALLERY_INTRO_TITLE, useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(largeTitleLayouts) }
@@ -251,6 +255,7 @@ class TumiArtCatalogTest {
                 presentation = policy
             )
         }
+        rule.onNodeWithTag(CatalogTestTags.COLLECTION_FILTER).performClick()
         rule.onNodeWithTag(CatalogTestTags.filter("print")).performClick()
         assertEquals("print", filter)
         rule.onNodeWithTag(CatalogTestTags.COLLECTION_SORT).assertHeightIsAtLeast(48.dp).performClick()

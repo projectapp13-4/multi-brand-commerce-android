@@ -265,6 +265,21 @@ class ApolloStorefrontGatewayTest {
         }
 
     @Test
+    fun `collection preview bounds GraphQL first within the gateway limit`() = kotlinx.coroutines.runBlocking {
+        val gateway = ApolloStorefrontCatalogGateway(client, mediaPolicy, pageSize = 8)
+        for ((limit, expected) in listOf(4 to 4, 12 to 8)) {
+            server.enqueue(MockResponse().setBody(collectionCatalogResponse()))
+            val request = CollectionCatalogPageRequest("ozel-urunlerimiz", limit = limit)
+            val result = gateway.loadCollectionCatalogPage(request)
+            assertInstanceOf(StorefrontResult.Success::class.java, result)
+            val variables = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject["variables"]
+            assertEquals(expected.toString(), variables?.jsonObject?.get("first")?.jsonPrimitive?.content)
+        }
+        assertEquals(false, CollectionCatalogPageRequest("collection", limit = 0).isValid())
+        assertEquals(false, CollectionCatalogPageRequest("collection", limit = MAX_PAGE_SIZE + 1).isValid())
+    }
+
+    @Test
     fun `invalid collection request fails locally without network access`() = kotlinx.coroutines.runBlocking {
         val result =
             ApolloStorefrontCatalogGateway(client, mediaPolicy).loadCollectionCatalogPage(

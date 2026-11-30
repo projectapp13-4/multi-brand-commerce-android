@@ -6,6 +6,7 @@ import com.gurbakir.storefront.CatalogDiscoveryMenu
 import com.gurbakir.storefront.CatalogDiscoveryNode
 import com.gurbakir.storefront.CatalogDiscoveryRequest
 import com.gurbakir.storefront.CatalogDiscoveryTarget
+import com.gurbakir.storefront.CatalogProductSummary
 import com.gurbakir.storefront.CollectionCatalogPage
 import com.gurbakir.storefront.CollectionCatalogPageRequest
 import com.gurbakir.storefront.CollectionCatalogSort
@@ -26,12 +27,25 @@ interface CatalogRepository {
     ): CatalogPageLoad
 }
 
+/** A single live read of the collection shown on Home. No commerce data is persisted. */
+fun interface HomeCollectionPreview {
+    suspend fun load(handle: String): List<CatalogProductSummary>
+}
+
 class DefaultCatalogRepository
 @Inject
 constructor(
     private val catalogGateway: StorefrontCatalogGateway,
     private val configuration: CatalogConfiguration
-) : CatalogRepository {
+) : CatalogRepository,
+    HomeCollectionPreview {
+    override suspend fun load(handle: String): List<CatalogProductSummary> {
+        val request = CollectionCatalogPageRequest(handle, limit = HOME_PREVIEW_LIMIT)
+        val result = catalogGateway.loadCollectionCatalogPage(request)
+        val page = (result as? StorefrontResult.Success)?.value ?: return emptyList()
+        return if (page.handle == handle) page.products.distinctBy { it.id }.take(HOME_PREVIEW_LIMIT) else emptyList()
+    }
+
     override suspend fun loadCategories(): CatalogCategoryLoad = when (
         val result =
             catalogGateway.loadCatalogDiscovery(
@@ -203,6 +217,7 @@ private fun catalogConfigurationError(): CatalogCategoryLoad.Error = CatalogCate
 )
 
 internal const val MAX_ACCEPTED_CATEGORIES = 24
+private const val HOME_PREVIEW_LIMIT = 4
 private const val MAX_CATALOG_TEXT_LENGTH = 255
 
 /** Raw menu depth (root = 0) and nearest accepted ancestor; unavailable ancestors do not promote roots. */

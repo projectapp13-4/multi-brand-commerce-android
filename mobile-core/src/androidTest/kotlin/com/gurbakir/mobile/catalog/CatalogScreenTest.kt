@@ -292,6 +292,7 @@ class CatalogScreenTest {
             .assertTextEquals(context.getString(R.string.collection_unavailable))
         productGrid.performScrollToIndex(0)
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag(CatalogTestTags.COLLECTION_FILTER).performDeterministicClick()
         composeRule.onNodeWithTag(CatalogTestTags.filter("Fondü Tavası")).performDeterministicClick()
         composeRule.waitForIdle()
         assertEquals("Fondü Tavası", selectedFilter)

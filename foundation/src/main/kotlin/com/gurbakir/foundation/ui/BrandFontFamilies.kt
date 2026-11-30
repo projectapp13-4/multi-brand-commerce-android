@@ -3,11 +3,23 @@ package com.gurbakir.foundation.ui
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import com.gurbakir.foundation.R
 
 /** Application-owned font bindings. Resource names in configuration never resolve fonts implicitly. */
 @Immutable
-data class BrandFontFamilies(val functional: FontFamily = FontFamily.SansSerif, val editorial: FontFamily = functional)
+data class BrandFontFamilies(val functional: FontFamily, val editorial: FontFamily = functional) {
+    constructor() : this(RetailBody, RetailDisplay)
+}
+
+private val RetailBody = FontFamily(
+    Font(R.font.karla_regular, FontWeight.Normal),
+    Font(R.font.karla_medium, FontWeight.Medium),
+    Font(R.font.karla_semibold, FontWeight.SemiBold)
+)
+private val RetailDisplay = FontFamily(Font(R.font.newsreader_regular, FontWeight.Normal))
 
 /** Explicit opt-in styles for short editorial copy; commerce Material styles remain functional. */
 @Immutable

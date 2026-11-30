@@ -1,5 +1,5 @@
 @file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@file:Suppress("FunctionNaming")
+@file:Suppress("FunctionNaming", "MagicNumber")
 
 package com.gurbakir.mobile.catalog
 
@@ -14,10 +14,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -38,9 +36,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.home.HomeMedia
@@ -51,6 +49,7 @@ import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.ui.withDestinationSpacing
+import com.gurbakir.storefront.CatalogDiscoveryMediaSource
 
 @Composable
 fun CategoriesScreen(
@@ -65,7 +64,7 @@ fun CategoriesScreen(
         ),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.testTag(CatalogTestTags.CATEGORIES_ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        titleAlignment = DestinationTitleAlignment.START
     ) { padding ->
         if (presentation is CatalogPresentation.Gallery) {
             GalleryCategoriesGrid(state, padding, onRetry, onOpenCollection, presentation)
@@ -157,13 +156,25 @@ private fun CategoryTile(item: CatalogCategoryItem, onClick: () -> Unit, modifie
             HomeMedia(
                 media = item.collection.media,
                 fallbackDescription = label,
-                modifier = Modifier.size(CATEGORY_MEDIA_SIZE),
-                contentScale = ContentScale.Fit,
+                modifier = if (item.depth == 0) {
+                    Modifier.fillMaxWidth(.40f).aspectRatio(1.25f)
+                } else {
+                    Modifier.size(68.dp)
+                },
+                contentScale = if (item.collection.mediaSource == CatalogDiscoveryMediaSource.COLLECTION) {
+                    ContentScale.Crop
+                } else {
+                    ContentScale.Fit
+                },
                 shape = MaterialTheme.shapes.small
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodyLarge,
+                style = if (item.depth == 0) {
+                    LocalBrandEditorialTypography.current.title
+                } else {
+                    MaterialTheme.typography.bodyLarge
+                },
                 maxLines = if (LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE) Int.MAX_VALUE else 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier =
