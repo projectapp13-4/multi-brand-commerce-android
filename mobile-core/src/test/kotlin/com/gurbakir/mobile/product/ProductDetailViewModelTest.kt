@@ -16,6 +16,7 @@ import com.gurbakir.storefront.StorefrontProductDetail
 import com.gurbakir.storefront.StorefrontProductOption
 import com.gurbakir.storefront.StorefrontProductOptionValue
 import com.gurbakir.storefront.StorefrontSelectedOption
+import java.net.URI
 import java.util.ArrayDeque
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -135,6 +136,22 @@ class ProductDetailViewModelTest {
             assertEquals("120.00", viewModel.state.value.selectedVariant?.price?.amount.toString())
             assertEquals("large-red", viewModel.state.value.displayMedia.first().altText)
         }
+
+    @Test
+    fun `gallery keeps the variant photo once for raw and percent encoded Turkish filenames`() {
+        val base = "https://cdn.shopify.com/s/files/1/123/files/"
+        val original = productFixture()
+        val first = original.media.first()
+        val variantPhoto = first.image.copy(uri = URI(base + "ç.jpg"), altText = "Selected product finish")
+        val variant = original.variants.first().copy(image = variantPhoto)
+        val encoded = first.copy(image = first.image.copy(uri = URI(base + "%C3%A7.jpg")))
+        val lowerCase = encoded.copy(id = "third", image = encoded.image.copy(uri = URI(base + "%c3%a7.jpg")))
+        val other = original.media.last()
+        val product = original.copy(variants = listOf(variant), media = listOf(encoded, lowerCase, other))
+        val state = ProductDetailUiState(product, VariantSelectionResolver.selectionForVariant(variant))
+
+        assertEquals(listOf(variantPhoto, other.image), state.displayMedia)
+    }
 
     @Test
     fun `new sold out choice is ignored while a sellable partial choice is retained`() = runTest(dispatcher) {

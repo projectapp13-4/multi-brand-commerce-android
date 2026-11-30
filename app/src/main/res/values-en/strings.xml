@@ -151,7 +151,7 @@
     <string name="cart_title_with_quantity">Cart (%1$d)</string>
     <string name="cart_open">Open cart</string>
     <string name="cart_empty">Your cart is empty.</string>
-    <string name="cart_empty_body">Products you add appear here until you continue to secure checkout.</string>
+    <string name="cart_empty_body">Find something you like and add it to your cart.</string>
     <string name="cart_continue_shopping">Continue shopping</string>
     <string name="cart_loading_title">Loading cart</string>
     <string name="cart_loading_body">Checking current products, quantities, and totals with Shopify.</string>
@@ -175,7 +175,7 @@
     <string name="cart_remove">Remove</string>
     <string name="cart_subtotal">Subtotal</string>
     <string name="cart_estimated_total">Estimated total</string>
-    <string name="cart_totals_estimate_notice">These amounts are based on the latest cart update. Prices and availability may change at checkout.</string>
+    <string name="cart_totals_estimate_notice">Prices and availability are confirmed at checkout.</string>
     <string name="cart_server_adjustment">Shopify adjusted the cart to current price or availability rules.</string>
     <string name="cart_discard">Remove from this device</string>
     <string name="cart_discard_title">Remove this cart from this device?</string>
@@ -219,11 +219,11 @@
     <string name="account_title">Account</string>
     <string name="profile_title">Profile</string>
     <string name="profile_heading">Profile information</string>
-    <string name="profile_scope_explanation">Update your first and last name here. Email and phone details cannot be changed on this screen.</string>
+    <string name="profile_scope_explanation">Edit the first and last name associated with your account.</string>
     <string name="profile_first_name">First name</string>
     <string name="profile_last_name">Last name</string>
     <string name="profile_save">Save changes</string>
-    <string name="profile_unsaved_explanation">Unsaved changes are lost when you leave. A success message appears only after the save is confirmed.</string>
+    <string name="profile_unsaved_explanation">You have unsaved changes to your name.</string>
     <string name="profile_reload_discard">Reload from Shopify and discard changes</string>
     <string name="profile_error_invalid_characters">This field cannot contain a line break or control character.</string>
     <string name="profile_error_too_long">This field can contain at most 255 characters.</string>
@@ -235,12 +235,12 @@
     <string name="profile_notice_saved">Shopify saved and confirmed the profile.</string>
     <string name="profile_notice_no_changes">There are no changes to save.</string>
     <string name="primary_home">Home</string>
-    <string name="primary_catalog">Shop</string>
+    <string name="primary_catalog">Explore</string>
     <string name="primary_search">Find</string>
     <string name="primary_saved">My list</string>
     <string name="primary_account">Account</string>
-    <string name="account_sign_in_heading">Sign in</string>
-    <string name="account_signed_out_benefit">Sign in to view your orders, profile, and saved addresses.</string>
+    <string name="account_sign_in_heading">Track your orders</string>
+    <string name="account_signed_out_benefit">Sign in to view past purchases and manage your delivery addresses.</string>
     <string name="account_hosted_sign_in_explanation">Sign-in continues in your secure browser using your email and a one-time code. The app never asks for your password or verification code.</string>
     <string name="account_sign_in">Sign in</string>
     <string name="account_sign_in_details">How sign-in works</string>

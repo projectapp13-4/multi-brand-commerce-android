@@ -1,12 +1,38 @@
 package com.gurbakir.storefront
 
 import java.net.URI
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class StorefrontMediaPolicyTest {
     private val policy = StorefrontMediaPolicy("gurbakir.com")
+
+    @Test
+    fun `thumbnail selects stable uncropped dimensions and keeps version and original pathname`() {
+        val cdn = "https://cdn.shopify.com/s/files/1/0123/4567/files/art%20print.jpg?v=123"
+        val merchant = "https://gurbakir.com/cdn/shop/products/copper.webp"
+        assertEquals("$cdn&width=640&height=800", policy.thumbnailUrl(cdn, 487, 680))
+        assertEquals("$merchant?width=160&height=160", policy.thumbnailUrl(merchant, 132, 132))
+        assertEquals(policy.thumbnailUrl(cdn, 487, 680), policy.thumbnailUrl(cdn, 498, 695))
+        assertNull(policy.thumbnailUrl(cdn, 1440, 1800))
+        assertNull(policy.thumbnailUrl(cdn, 0, 640))
+    }
+
+    @Test
+    fun `thumbnail leaves signed or authored queries unsupported files and disallowed origins intact`() {
+        listOf(
+            "https://gurbakir.com/cdn/shop/files/photo.jpg?width=240",
+            "https://gurbakir.com/cdn/shop/files/photo.jpg?v=1&token=example",
+            "https://gurbakir.com/cdn/shop/files/photo.jpg?signature=example",
+            "https://gurbakir.com/cdn/shop/files/animation.gif",
+            "https://gurbakir.com/cdn/shop/files%2fprivate.jpg",
+            "https://cdn.shopify.com/video/movie.jpg",
+            "https://other.example/cdn/shop/files/photo.jpg"
+        ).forEach { assertNull(policy.thumbnailUrl(it, 320, 320), it) }
+    }
 
     @Test
     fun `accepts only the exact merchant path boundary and exact provider host`() {

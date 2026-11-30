@@ -16,6 +16,7 @@ object CatalogTestTags {
     const val COLLECTION_ERROR = "collection-error"
     const val COLLECTION_NOT_FOUND = "collection-not-found"
     const val COLLECTION_RESULT_COUNT = "collection-result-count"
+    const val COLLECTION_FILTER = "collection-filter-menu"
     const val COLLECTION_SORT = "collection-sort"
     const val COLLECTION_LOAD_MORE = "collection-load-more"
     const val COLLECTION_NEXT_LOADING = "collection-next-loading"

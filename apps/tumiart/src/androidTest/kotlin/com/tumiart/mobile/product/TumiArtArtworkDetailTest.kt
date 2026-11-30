@@ -16,6 +16,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasTestTag
@@ -44,6 +45,7 @@ import com.gurbakir.storefront.StorefrontProductOption
 import com.gurbakir.storefront.StorefrontProductOptionValue
 import com.gurbakir.storefront.StorefrontProductVariant
 import com.gurbakir.storefront.StorefrontSelectedOption
+import com.tumiart.mobile.brand.TumiArtFontFamilies
 import com.tumiart.mobile.config.TumiArtConfiguration
 import com.tumiart.mobile.design.TumiArtThemeProbe
 import com.tumiart.mobile.design.TumiArtThemeProbeActivity
@@ -61,7 +63,7 @@ class TumiArtArtworkDetailTest {
     @get:Rule val rule = createAndroidComposeRule<TumiArtThemeProbeActivity>()
 
     @Test
-    fun galleryUsesCanonicalFunctionalTitleAndPriceWithoutClippingLongMerchantNames() {
+    fun galleryUsesAnEditorialNameAndFunctionalPriceWithoutClippingLongMerchantNames() {
         show {
             ProductDetailScreen(
                 artworkState(),
@@ -76,8 +78,9 @@ class TumiArtArtworkDetailTest {
             it(layouts)
         }
         val layout = layouts.single()
-        assertEquals(20.sp, layout.layoutInput.style.fontSize)
-        assertEquals(27.sp, layout.layoutInput.style.lineHeight)
+        assertEquals(26.sp, layout.layoutInput.style.fontSize)
+        assertEquals(TumiArtFontFamilies.editorial, layout.layoutInput.style.fontFamily)
+        assertEquals(32.sp, layout.layoutInput.style.lineHeight)
         assertTrue(!layout.hasVisualOverflow)
         content.performScrollToNode(hasTestTag("product-detail-price"))
         layouts.clear()
@@ -85,10 +88,11 @@ class TumiArtArtworkDetailTest {
             it(layouts)
         }
         assertEquals(17.sp, layouts.single().layoutInput.style.fontSize)
+        assertEquals(TumiArtFontFamilies.functional, layouts.single().layoutInput.style.fontFamily)
     }
 
     @Test
-    fun galleryPreservesSourcedDescriptionParagraphsAndStandardKeepsItsPlainField() {
+    fun galleryAndStandardKeepIdenticalSourceParagraphBreaks() {
         val plain = "İlk paragraf.İkinci paragraf.GönderimKaynak açıklaması."
         val state = artworkState().let {
             it.copy(
@@ -109,7 +113,9 @@ class TumiArtArtworkDetailTest {
         show { ProductDetailScreen(state, artworkActions()) }
         rule.onNodeWithTag("product-detail-content")
             .performScrollToNode(hasTestTag("product-detail-description"))
-        rule.onNodeWithTag("product-detail-description").assertTextEquals(plain)
+        rule.onNodeWithTag("product-detail-description").assertTextEquals(
+            "İlk paragraf.\n\nİkinci paragraf.\n\nGönderim\n\nKaynak açıklaması."
+        )
     }
 
     @Test
@@ -125,8 +131,8 @@ class TumiArtArtworkDetailTest {
                 presentation = TumiArtConfiguration.productPresentation
             )
         }
-        rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled().assertHeightIsAtLeast(48.dp)
-        rule.onNodeWithTag("product-detail-purchase-availability").assertIsDisplayed()
+        rule.onNodeWithTag("product-detail-next-option").assertIsEnabled().assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("product-detail-add-to-cart").assertDoesNotExist()
         rule.runOnIdle { state = artworkState().copy(addingToCart = true) }
         rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled()
         rule.runOnIdle {
@@ -138,7 +144,7 @@ class TumiArtArtworkDetailTest {
                 )
             }
         }
-        rule.onNodeWithTag("product-detail-add-to-cart").assertIsNotEnabled()
+        rule.onNodeWithTag("product-detail-add-to-cart").assertDoesNotExist()
         rule.onNodeWithTag("product-detail-purchase-availability").assertIsDisplayed()
         assertEquals(0, adds)
     }
@@ -258,11 +264,11 @@ class TumiArtArtworkDetailTest {
             )
         }
         rule.onNodeWithTag("artwork-media-count").assertTextEquals("1 / 2")
-        rule.onNodeWithTag("product-detail-media-next").assertHeightIsAtLeast(48.dp)
+        rule.onNodeWithTag("product-thumbnail-1").assertHeightIsAtLeast(48.dp)
             .performSemanticsAction(SemanticsActions.OnClick) { it() }
         rule.onNodeWithTag("artwork-media-count").assertTextEquals("2 / 2")
-        rule.onNodeWithTag("product-detail-media-next").assertIsNotEnabled()
-        rule.onNodeWithTag("product-detail-media-previous").assertIsEnabled()
+        rule.onNodeWithTag("product-thumbnail-1").assertIsSelected()
+        rule.onNodeWithTag("product-thumbnail-0").assertIsEnabled()
         assertEquals(1, state.mediaIndex)
     }
 

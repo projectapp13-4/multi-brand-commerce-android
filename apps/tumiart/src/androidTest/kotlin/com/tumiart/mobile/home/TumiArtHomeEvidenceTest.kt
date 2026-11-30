@@ -20,8 +20,8 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.TextLayoutResult
@@ -126,13 +126,15 @@ class TumiArtHomeEvidenceTest {
                     }
                 }
                 capture("$label-collections", requireEdges = true)
-                rule.onNodeWithTag("home-content").performScrollToIndex(2)
-                rule.onNodeWithTag("artwork-image").assertIsDisplayed()
+                rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-open-artwork"))
+                rule.onNodeWithTag("gallery-home-featured-image", true).performScrollTo()
+                rule.onNodeWithTag("artwork-image", true).assertIsDisplayed()
                 capture("$label-artwork", requireEdges = true)
                 rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-open-artwork"))
                 val layouts = mutableListOf<TextLayoutResult>()
                 rule.onNodeWithTag(
-                    "gallery-home-artwork-title"
+                    "gallery-home-artwork-title",
+                    useUnmergedTree = true
                 ).performSemanticsAction(SemanticsActions.GetTextLayoutResult) {
                     it(layouts)
                 }
@@ -219,16 +221,35 @@ class TumiArtHomeEvidenceTest {
         presentation.renderedSections.forEach {
             when (it) {
                 is HomeRenderedSection.CollectionGrid -> it.items.forEach { item -> decode(item.summary.media) }
-                is HomeRenderedSection.FeaturedProduct -> decode(requireNotNull(it.item.summary.media))
+                is HomeRenderedSection.FeaturedProduct -> it.item.summary.media?.let(::decode)
                 else -> Unit
             }
         }
-        show(HomeUiState(presentation, loading = false, requestActive = false), "tr-TR", false)
-        capture("${label("tr-TR", false)}-live-collections")
-        rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-featured-image"))
-        capture("${label("tr-TR", false)}-live-artwork")
-        rule.onNodeWithTag("home-content").performScrollToNode(hasTestTag("gallery-home-open-artwork"))
-        capture("${label("tr-TR", false)}-live-details")
+        var opened = ""
+        val actions = HomeActions({}, openProduct = { opened = it }, openCollection = { opened = it })
+        show(HomeUiState(presentation, loading = false, requestActive = false), "tr-TR", false, actions)
+        capture("${label("tr-TR", false)}-live-opening")
+        val lead = presentation.renderedSections.first {
+            it is HomeRenderedSection.FeaturedProduct ||
+                (it is HomeRenderedSection.CollectionGrid && it.items.isNotEmpty())
+        }
+        when (lead) {
+            is HomeRenderedSection.CollectionGrid -> {
+                val item = lead.items.first()
+                val cover = rule.onNodeWithTag(com.gurbakir.mobile.home.HomeTestTags.collection(item.stableId))
+                cover.assertIsDisplayed().performClick()
+                assertTrue(opened == item.summary.handle)
+                capture("${label("tr-TR", false)}-live-collections")
+            }
+
+            is HomeRenderedSection.FeaturedProduct -> {
+                rule.onNodeWithTag("gallery-home-open-artwork").assertIsDisplayed().performClick()
+                assertTrue(opened == lead.item.summary.id)
+                capture("${label("tr-TR", false)}-live-artwork")
+            }
+
+            else -> error("Expected a shoppable Home feature")
+        }
         directory.resolve("live-${android.os.Build.VERSION.SDK_INT}.json").writeText(
             JSONObject()
                 .put("scope", "read-only Storefront Home, private decoded media, no cart or customer calls")
@@ -240,7 +261,7 @@ class TumiArtHomeEvidenceTest {
     private fun label(locale: String, dark: Boolean) =
         "api${android.os.Build.VERSION.SDK_INT}-${rule.activity.resources.configuration.screenWidthDp}dp-${rule.activity.resources.configuration.fontScale}-$locale-${if (dark) "dark" else "light"}"
 
-    private fun show(state: HomeUiState, locale: String, dark: Boolean) {
+    private fun show(state: HomeUiState, locale: String, dark: Boolean, actions: HomeActions = HomeActions({})) {
         rule.runOnUiThread {
             rule.activity.applyProbeAppearance(dark)
             val current = ++generation
@@ -255,8 +276,7 @@ class TumiArtHomeEvidenceTest {
                             HomeScreen(
                                 state,
                                 "TumiArt",
-                                HomeActions({
-                                }),
+                                actions,
                                 screenPresentation = TumiArtConfiguration.homePresentation
                             )
                         }

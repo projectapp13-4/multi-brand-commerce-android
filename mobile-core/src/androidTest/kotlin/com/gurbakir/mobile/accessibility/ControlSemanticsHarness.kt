@@ -158,7 +158,8 @@ internal class ControlSemanticsHarness(private val case: ControlSemanticCase) {
                     onRemoveHistory = { unrelatedActions += "history-remove" },
                     onClearHistory = { unrelatedActions += "history-clear" },
                     onHistoryEnabledChanged = onChanged,
-                    onOpenProduct = { unrelatedActions += "open-product" }
+                    onOpenProduct = { unrelatedActions += "open-product" },
+                    onBrowse = { unrelatedActions += "browse" }
                 )
             )
         }
@@ -332,6 +333,11 @@ internal class ControlSemanticsHarness(private val case: ControlSemanticCase) {
                 stage = "assert-control-not-focused"
                 observeStage()
                 actionable.assertIsNotFocused()
+                if (tag == SearchTestTags.HISTORY_TOGGLE) {
+                    // The real Search destination places Browse categories after the history settings panel.
+                    rule.onNodeWithText(resourceContext.getString(R.string.home_browse_categories)).assertIsFocused()
+                    assertTrue("Moving focus to Browse categories must not activate it", unrelatedActions.isEmpty())
+                }
                 stage = "assert-children-not-focused"
                 observeStage()
                 assertFalse(
@@ -357,6 +363,9 @@ internal class ControlSemanticsHarness(private val case: ControlSemanticCase) {
                         observeStage()
                         val stateBeforeTouch = rule.runOnIdle {
                             Triple(changes.toList(), unrelatedActions.toList(), checked.value)
+                        }
+                        if (tag == SearchTestTags.HISTORY_TOGGLE) {
+                            rule.onNodeWithTag(SearchTestTags.GRID).performScrollToNode(hasTestTag(tag))
                         }
                         val owner = actionable.assertIsDisplayed().fetchSemanticsNode()
                         val ownerBounds = owner.fullBoundsInRoot()

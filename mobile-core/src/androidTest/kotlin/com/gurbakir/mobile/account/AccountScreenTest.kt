@@ -19,8 +19,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.gurbakir.mobile.CoreTestTheme
 import com.gurbakir.mobile.captureReviewScreenshot
+import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.performDeterministicClick
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -60,31 +62,31 @@ class AccountScreenTest {
     fun bothLocalBrowsingRowsAreAvailable() = localBrowsingRows(
         true,
         true,
-        "Search history and My list are stored separately from your account on this device. Your cart is also managed separately."
+        R.string.account_local_data_explanation
     )
 
     @Test
     fun onlySearchLocalBrowsingRowIsAvailable() = localBrowsingRows(
         true,
         false,
-        "Search history is stored separately from your account on this device. Your cart is also managed separately."
+        R.string.account_local_data_search_only
     )
 
     @Test
     fun onlyWishlistLocalBrowsingRowIsAvailable() = localBrowsingRows(
         false,
         true,
-        "My list is stored separately from your account on this device. Your cart is also managed separately."
+        R.string.account_local_data_wishlist_only
     )
 
     @Test
     fun neitherLocalBrowsingRowIsAvailable() = localBrowsingRows(
         false,
         false,
-        "Your cart is managed separately from your account."
+        R.string.account_local_data_cart_only
     )
 
-    private fun localBrowsingRows(search: Boolean, wishlist: Boolean, explanation: String) {
+    private fun localBrowsingRows(search: Boolean, wishlist: Boolean, message: Int) {
         var searchCalls = 0
         var wishlistCalls = 0
         setAccountContent(
@@ -105,6 +107,8 @@ class AccountScreenTest {
         } else {
             composeRule.onNodeWithTag(AccountTestTags.WISHLIST, useUnmergedTree = true).assertDoesNotExist()
         }
+        composeRule.onNodeWithTag(AccountTestTags.LOCAL_DATA_PANEL).performScrollTo().assertIsDisplayed()
+        val explanation = InstrumentationRegistry.getInstrumentation().targetContext.getString(message)
         composeRule.onAllNodesWithText(explanation, substring = false).assertCountEquals(1)
         composeRule.onNodeWithTag(AccountTestTags.CART).performScrollTo().assertHasClickAction()
         assertEquals(if (search) 1 else 0, searchCalls)
@@ -121,7 +125,8 @@ class AccountScreenTest {
         )
 
         composeRule.onNodeWithTag(AccountTestTags.ROOT).assertIsDisplayed()
-        composeRule.onAllNodesWithText("Account").assertCountEquals(1)
+        val title = InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.account_title)
+        composeRule.onAllNodesWithText(title).assertCountEquals(1)
         composeRule.onNodeWithTag(AccountTestTags.STATUS).assertDoesNotExist()
         composeRule
             .onNodeWithTag(AccountTestTags.SIGN_IN)
@@ -183,7 +188,7 @@ class AccountScreenTest {
         val orderTop = composeRule.onNodeWithTag(AccountTestTags.ORDERS).fetchSemanticsNode().boundsInRoot.top
         val profileTop = composeRule.onNodeWithTag(AccountTestTags.PROFILE).fetchSemanticsNode().boundsInRoot.top
         val addressTop = composeRule.onNodeWithTag(AccountTestTags.ADDRESSES).fetchSemanticsNode().boundsInRoot.top
-        assertTrue(orderTop < profileTop && profileTop < addressTop)
+        assertTrue(profileTop < orderTop && orderTop < addressTop)
         composeRule.onNodeWithTag(AccountTestTags.ORDERS).performDeterministicClick()
         composeRule.onNodeWithTag(AccountTestTags.PROFILE).performDeterministicClick()
         composeRule.onNodeWithTag(AccountTestTags.ADDRESSES).performDeterministicClick()

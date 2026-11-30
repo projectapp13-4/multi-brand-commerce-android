@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -166,17 +167,19 @@ class CartCancellationRecoveryTest {
     private fun assertUsableCart(quantity: Int) {
         composeRule.onNodeWithTag(CartTestTags.CONTENT)
             .performScrollToNode(hasTestTag(CartTestTags.line(LIFECYCLE_PRODUCT_ID)))
-        composeRule.onNodeWithText(text(R.string.cart_quantity, quantity)).performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(
+            text(R.string.cart_quantity, quantity)
+        ).performScrollTo().assertIsDisplayed()
         listOf(
             CartTestTags.increase(LIFECYCLE_PRODUCT_ID),
             CartTestTags.decrease(LIFECYCLE_PRODUCT_ID),
             CartTestTags.remove(LIFECYCLE_PRODUCT_ID),
-            CartTestTags.CHECKOUT,
             CartTestTags.DISCARD
         ).forEach { tag ->
             composeRule.onNodeWithTag(CartTestTags.CONTENT).performScrollToNode(hasTestTag(tag))
             composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled()
         }
+        composeRule.onNodeWithTag(CartTestTags.CHECKOUT).assertIsDisplayed().assertIsEnabled()
         composeRule.runOnIdle { assertEquals(quantity, fixture.cart.state.value.cart?.totalQuantity) }
     }
 

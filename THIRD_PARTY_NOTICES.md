@@ -1,13 +1,13 @@
 # Third-Party Notices
 
-## TumiArt application fonts
+## Shared retail typefaces
 
 Karla: Copyright 2019 The Karla Project Authors
 (https://github.com/googlefonts/karla). Newsreader: Copyright 2020 The Newsreader
 Project Authors (http://github.com/productiontype/Newsreader).
 Both are distributed under the SIL Open Font License 1.1, independently of the
 repository's Apache grant. Complete license notices are packaged at
-`apps/tumiart/src/main/res/raw/karla_ofl.txt` and `newsreader_ofl.txt` and are
+`foundation/src/main/assets/licenses/karla_ofl.txt` and `newsreader_ofl.txt` and are
 readable offline through TumiArt's Font licenses dialog. See the
 [pinned provenance and binary hashes](docs/multi-brand/TUMIART-FONT-PROVENANCE.md).
 
@@ -25,6 +25,7 @@ dependencies.
 Shopify SDK/API names and Firebase/Google service names are compatibility
 references. Their trademarks are addressed in `TRADEMARKS.md`.
 
+The original photo placeholder is listed separately in the asset manifest.
 The Material UI icon vectors under `app/src/main/res/drawable/` and
 `mobile-core/src/main/res/drawable/` are derived from Google's Material Design
 icons. Google makes those icons available under the Apache License 2.0:

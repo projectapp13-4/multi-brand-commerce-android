@@ -10,6 +10,15 @@ private const val FIRST_PRINTABLE_ASCII = 0x21
 private const val LAST_PRINTABLE_ASCII = 0x7e
 private val DNS_HOST_PATTERN = Regex("^[a-z0-9](?:[a-z0-9.-]{0,251}[a-z0-9])?$")
 private val ENCODED_PATH_AMBIGUITY = Regex("%2e|%2f|%5c|%25", RegexOption.IGNORE_CASE)
+private val CDN_PHOTO_PATH = Regex(
+    "/(?:s/files/1/(?:[0-9]+/)+|cdn/shop/)(?:files|products)/[^/]+\\.(?:jpe?g|png|webp)",
+    RegexOption.IGNORE_CASE
+)
+private val IMAGE_VERSION = Regex("v=[0-9]+")
+
+// Shared pixel sizes let neighboring card widths reuse a rendition. Larger media keeps its original URL.
+@Suppress("MagicNumber")
+private val THUMBNAIL_DIMENSIONS = listOf(160, 320, 480, 640, 800, 1024)
 
 class StorefrontMediaPolicy(merchantDomain: String) {
     private val merchantHost: String? = merchantDomain.validatedDnsHost()
@@ -23,6 +32,22 @@ class StorefrontMediaPolicy(merchantDomain: String) {
         val configuredMerchantHost = merchantHost ?: return false
         return uri.hasSafeStructure() && uri.hasAllowedOrigin(configuredMerchantHost)
     }
+
+    /** Returns an uncropped, display-sized CDN resource for small photo requests. */
+    fun thumbnailUrl(rawUrl: String, widthPx: Int, heightPx: Int): String? {
+        val width = THUMBNAIL_DIMENSIONS.firstOrNull { widthPx in 1..it }
+        val height = THUMBNAIL_DIMENSIONS.firstOrNull { heightPx in 1..it }
+        if (width == null || height == null) return null
+        val uri = runCatching { URI(rawUrl) }.getOrNull()
+        return uri?.takeIf(::canResizePhoto)?.let {
+            val separator = if (it.rawQuery == null) "?" else "&"
+            "$rawUrl${separator}width=$width&height=$height"
+        }
+    }
+
+    private fun canResizePhoto(uri: URI): Boolean = accepts(uri) &&
+        CDN_PHOTO_PATH.matches(uri.rawPath) &&
+        (uri.rawQuery == null || IMAGE_VERSION.matches(uri.rawQuery))
 }
 
 private fun String.validatedDnsHost(): String? {

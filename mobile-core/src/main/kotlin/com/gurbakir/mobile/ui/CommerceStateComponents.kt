@@ -24,8 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 
 @Composable
@@ -51,18 +51,17 @@ internal fun CommerceStatePanel(
     require(secondaryActionTestTag == null || secondaryActionLabel != null)
     val spacing = LocalBrandSpacing.current
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxWidth().optionalTestTag(testTag)
     ) {
         Column(
             modifier =
                 Modifier.fillMaxWidth()
                     .sizeIn(minHeight = MINIMUM_STATE_PANEL_HEIGHT)
-                    .padding(spacing.generousDp.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
+                    .padding(vertical = spacing.sectionDp.dp),
+            horizontalAlignment = Alignment.Start,
             verticalArrangement =
-                Arrangement.spacedBy(spacing.normalDp.dp, Alignment.CenterVertically)
+                Arrangement.spacedBy(spacing.normalDp.dp)
         ) {
             icon?.let {
                 Icon(
@@ -73,15 +72,13 @@ internal fun CommerceStatePanel(
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
+                style = LocalBrandEditorialTypography.current.title,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
                 text = body,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             CommerceStateAction(primaryActionLabel, onPrimaryAction, primaryActionTestTag, primary = true)
             CommerceStateAction(
@@ -94,8 +91,7 @@ internal fun CommerceStatePanel(
                 Text(
                     information,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         }

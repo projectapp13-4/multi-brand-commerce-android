@@ -89,6 +89,7 @@ class ProductCartAttributionScreenTest {
         settleA(3)
 
         assertNoAttribution()
+        openSize("Small")
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Small")).assertIsSelected()
         composeRule.runOnIdle {
             assertEquals(LIFECYCLE_VARIANT_A, fixture.product.state.value.selectedVariant?.id)
@@ -155,6 +156,7 @@ class ProductCartAttributionScreenTest {
     }
 
     private fun selectSize(size: String) {
+        openSize(size)
         val tag = ProductDetailTestTags.option("Size", size)
         composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).performScrollToNode(hasTestTag(tag))
         composeRule.onNodeWithTag(tag).performScrollTo().assertIsDisplayed().assertIsEnabled()
@@ -162,7 +164,19 @@ class ProductCartAttributionScreenTest {
         composeRule.waitForIdle()
     }
 
+    private fun openSize(value: String) {
+        val group = ProductDetailTestTags.group("Size")
+        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT).performScrollToNode(hasTestTag(group))
+        if (composeRule.onAllNodesWithTag(
+                ProductDetailTestTags.option("Size", value)
+            ).fetchSemanticsNodes().isEmpty()
+        ) {
+            composeRule.onNodeWithTag(group).performDeterministicClick()
+        }
+    }
+
     private fun assertSelectedB() {
+        openSize("Large")
         composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Large")).assertIsSelected()
         composeRule.runOnIdle {
             val selected = fixture.product.state.value.selectedVariant

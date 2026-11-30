@@ -24,6 +24,8 @@ on 2026-10-16. That record supersedes historical v1 compositions as the screen-d
 without altering Stage 4 sequencing, the P2 local/PR boundary, runtime UI acceptance,
 merchant image licensing or release readiness. The full visual bundle remains ignored local evidence.
 
+The November [shared shopping experience](product-quality/SHARED-SHOPPING-EXPERIENCE.md) builds on the merged TumiArt work for the next cross-brand design review. It records the owner's feedback on the two archived revisions, changes to the shopping journey and measured image transfers.
+
 The bounded [Gallery readability polish](multi-brand/TUMIART-GALLERY-READABILITY-POLISH.md)
 records the later description, artwork-label and discovery-rhythm corrections,
 their exact evidence and remaining native acceptance limits.

@@ -2,12 +2,13 @@ package com.example.gate2synthetic
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import coil3.SingletonImageLoader
 import com.example.gate2synthetic.config.Gate2SyntheticConfiguration
@@ -66,9 +67,9 @@ class Gate2SyntheticLaunchTest {
 
     @Test
     fun accountDisabledHomeOpensLegalSupportAndReturnsWithoutAccountNavigation() {
+        composeRule.onNodeWithTag(HomeTestTags.CONTENT).performScrollToNode(hasTestTag(HomeTestTags.LEGAL_SUPPORT))
         composeRule
             .onNodeWithTag(HomeTestTags.LEGAL_SUPPORT)
-            .performScrollTo()
             .assertIsDisplayed()
             .performClick()
 

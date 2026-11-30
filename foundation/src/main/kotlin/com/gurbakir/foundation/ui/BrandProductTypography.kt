@@ -5,7 +5,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.TextStyle
 import com.gurbakir.foundation.config.BrandTypographyTokens
 
-/** Functional roles for explicitly selected product presentations; never editorial font bindings. */
+/** Product names use the editorial family. Prices, descriptions and purchase controls use the functional family. */
 @Immutable
 data class BrandProductTypography(
     val title: TextStyle,
@@ -27,7 +27,7 @@ val LocalBrandProductTypography = staticCompositionLocalOf {
 
 internal fun BrandTypographyTokens.toProductTypography(fontFamilies: BrandFontFamilies): BrandProductTypography =
     BrandProductTypography(
-        title = (productDetail?.title ?: titleLarge).toTextStyle(fontFamilies.functional),
+        title = (productDetail?.title ?: headlineSmall).toTextStyle(fontFamilies.editorial),
         price = (productDetail?.price ?: titleMedium).toTextStyle(fontFamilies.functional),
         body = (productDetail?.body ?: bodyMedium).toTextStyle(fontFamilies.functional),
         option = (productDetail?.option ?: labelLarge).toTextStyle(fontFamilies.functional),

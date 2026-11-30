@@ -9,6 +9,7 @@ import com.gurbakir.storefront.StorefrontMediaPolicy
 object MobileCoreImageLoaderFactory {
     fun create(context: Context, mediaPolicy: StorefrontMediaPolicy): ImageLoader = ImageLoader.Builder(context)
         .components {
+            add(StorefrontThumbnailInterceptor(mediaPolicy))
             add(
                 OkHttpNetworkFetcherFactory(
                     callFactory = { StorefrontMediaClientFactory.create(mediaPolicy) }

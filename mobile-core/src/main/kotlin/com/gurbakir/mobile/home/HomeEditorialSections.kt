@@ -20,7 +20,7 @@ import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.storefront.HomeResourceKind
 
-internal fun androidx.compose.foundation.lazy.LazyListScope.imageSection(
+internal fun HomeFeedScope.imageSection(
     section: HomeRenderedSection.Image,
     actions: HomeActions,
     playbackCoordinator: HomePlaybackCoordinator?
@@ -70,7 +70,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.imageSection(
     }
 }
 
-internal fun androidx.compose.foundation.lazy.LazyListScope.videoSection(
+internal fun HomeFeedScope.videoSection(
     section: HomeRenderedSection.Video,
     actions: HomeActions,
     playbackCoordinator: HomePlaybackCoordinator

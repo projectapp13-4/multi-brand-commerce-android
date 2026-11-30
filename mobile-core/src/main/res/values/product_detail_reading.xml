@@ -1,0 +1,4 @@
+<resources>
+    <string name="product_read_description">Açıklamanın tamamını oku</string>
+    <string name="product_show_less">Daha az göster</string>
+</resources>

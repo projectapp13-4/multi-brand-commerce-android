@@ -1,7 +1,9 @@
 # TumiArt font provenance — Stage 4 P2
 
-The application owns all four static, upright TTF resources. Shared modules
-receive Compose FontFamily values; they have no dependency on these resources.
+At Stage 4 P2, TumiArt packaged the four static, upright TTF resources. The shared
+retail design now packages those same bytes in `foundation/src/main/res/font`, with
+both OFL texts in `foundation/src/main/assets/licenses`. Each application selects
+its typography through the existing font-family contract.
 No font downloader, network font provider or additional runtime dependency is used.
 
 ## Exact upstreams and bytes

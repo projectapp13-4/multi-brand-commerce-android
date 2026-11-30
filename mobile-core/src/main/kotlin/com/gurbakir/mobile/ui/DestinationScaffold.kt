@@ -35,6 +35,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 
@@ -84,7 +85,11 @@ fun DestinationScaffold(
                     if (topBar == DestinationTopBar.TITLE) {
                         Text(
                             title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = if (level == DestinationLevel.PRIMARY) {
+                                LocalBrandEditorialTypography.current.hero
+                            } else {
+                                MaterialTheme.typography.titleMedium
+                            },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.optionalTestTag(titleTestTag).semantics { heading() }

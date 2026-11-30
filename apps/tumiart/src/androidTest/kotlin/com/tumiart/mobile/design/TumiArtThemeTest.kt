@@ -41,6 +41,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.gurbakir.foundation.R as FoundationR
 import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.tumiart.mobile.R
 import com.tumiart.mobile.TumiArtApp
@@ -86,10 +87,10 @@ class TumiArtThemeTest {
     fun actualPackagedFontsKeepTheirLicensedBytesAndTurkishGlyphs() {
         val resources = instrumentation.targetContext.resources
         val expected = mapOf(
-            R.font.karla_regular to "1a4e409e44eb3c3c541cac5e885219bd66d43262214186634f5811449100a090",
-            R.font.karla_medium to "6f13001c17a8df1081836e9a625f6aca49041b66a1cca5995527ba8672a3a6b3",
-            R.font.karla_semibold to "cfd540e5f9d55ce84d2ba45d0efa2b8697c321d25dfb54a522e1a977c68e017d",
-            R.font.newsreader_regular to "0636887c9f72f77ce188f0b31029be58e65adae5a47e6d2887ad5020c2c75036"
+            FoundationR.font.karla_regular to "1a4e409e44eb3c3c541cac5e885219bd66d43262214186634f5811449100a090",
+            FoundationR.font.karla_medium to "6f13001c17a8df1081836e9a625f6aca49041b66a1cca5995527ba8672a3a6b3",
+            FoundationR.font.karla_semibold to "cfd540e5f9d55ce84d2ba45d0efa2b8697c321d25dfb54a522e1a977c68e017d",
+            FoundationR.font.newsreader_regular to "0636887c9f72f77ce188f0b31029be58e65adae5a47e6d2887ad5020c2c75036"
         )
         expected.forEach { (resource, hash) ->
             val bytes = resources.openRawResource(resource).use { it.readBytes() }
@@ -109,8 +110,8 @@ class TumiArtThemeTest {
                 assertTrue(paint.hasGlyph(it.toString()))
             }
         }
-        listOf(R.raw.karla_ofl, R.raw.newsreader_ofl).forEach { resource ->
-            val license = resources.openRawResource(resource).bufferedReader().use { it.readText() }
+        listOf("licenses/karla_ofl.txt", "licenses/newsreader_ofl.txt").forEach { resource ->
+            val license = resources.assets.open(resource).bufferedReader().use { it.readText() }
             assertTrue(license.contains("Copyright"))
             assertTrue(license.contains("SIL OPEN FONT LICENSE Version 1.1"))
         }
@@ -154,8 +155,8 @@ class TumiArtThemeTest {
         }
         composeRule.waitForIdle()
         assertEquals(instrumentation.targetContext.resources.configuration.fontScale, scale, 0.01f)
-        assertTypefaceMetricsMatchResource(functional, R.font.karla_regular)
-        assertTypefaceMetricsMatchResource(editorial, R.font.newsreader_regular)
+        assertTypefaceMetricsMatchResource(functional, FoundationR.font.karla_regular)
+        assertTypefaceMetricsMatchResource(editorial, FoundationR.font.newsreader_regular)
         awaitPaintedBackground(dark)
         composeRule.onNodeWithTag("editorial-hero").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         val safeBounds = composeRule.onNodeWithTag("specimen-root").fetchSemanticsNode().boundsInWindow
@@ -249,8 +250,8 @@ class TumiArtThemeTest {
             }
         }
         composeRule.waitForIdle()
-        assertTypefaceInkMatchesResource(medium, R.font.karla_medium)
-        assertTypefaceInkMatchesResource(semibold, R.font.karla_semibold)
+        assertTypefaceInkMatchesResource(medium, FoundationR.font.karla_medium)
+        assertTypefaceInkMatchesResource(semibold, FoundationR.font.karla_semibold)
     }
 
     private fun assertTypefaceInkMatchesResource(actual: Typeface?, resource: Int) {

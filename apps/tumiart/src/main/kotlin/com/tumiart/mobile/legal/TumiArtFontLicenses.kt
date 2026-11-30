@@ -27,8 +27,8 @@ internal fun TumiArtFontLicenses() {
     if (visible) {
         val resources = LocalResources.current
         val licenses = remember(resources) {
-            listOf(R.raw.newsreader_ofl, R.raw.karla_ofl).joinToString("\n\n") { resource ->
-                resources.openRawResource(resource).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            listOf("licenses/newsreader_ofl.txt", "licenses/karla_ofl.txt").joinToString("\n\n") { resource ->
+                resources.assets.open(resource).bufferedReader(Charsets.UTF_8).use { it.readText() }
             }
         }
         AlertDialog(

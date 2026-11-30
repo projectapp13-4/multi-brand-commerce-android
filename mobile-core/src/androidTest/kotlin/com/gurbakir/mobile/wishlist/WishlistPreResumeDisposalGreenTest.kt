@@ -9,9 +9,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.gurbakir.foundation.config.PrimaryNavigationDestination
+import com.gurbakir.mobile.navigation.CartRoute
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -63,6 +65,16 @@ class WishlistPreResumeDisposalGreenTest {
             composeRule.onNodeWithTag(ROOM_GREEN_HOME).assertIsDisplayed()
             composeRule.waitForIdle()
 
+            // Primary-to-primary selection is instantaneous. Enter from a settled secondary
+            // destination to observe the real production fade and its pre-RESUME lifecycle.
+            composeRule.runOnIdle { fixture.navController.navigate(CartRoute) }
+            composeRule.waitUntil(timeoutMillis = 5_000) {
+                composeRule.runOnIdle {
+                    val entry = fixture.navController.currentBackStackEntry
+                    entry?.destination?.hasRoute<CartRoute>() == true &&
+                        entry.lifecycle.currentState == Lifecycle.State.RESUMED
+                }
+            }
             composeRule.mainClock.autoAdvance = false
             val transitionStart = composeRule.mainClock.currentTime
             composeRule.runOnIdle { fixture.navigate(PrimaryNavigationDestination.WISHLIST) }

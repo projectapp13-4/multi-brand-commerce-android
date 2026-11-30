@@ -52,7 +52,7 @@ private fun CollectionCatalogPageRequest.toQuery(pageSize: Int): CollectionCatal
         }
     return CollectionCatalogPageQuery(
         handle = handle,
-        first = pageSize,
+        first = minOf(limit ?: pageSize, pageSize),
         after = after?.let { Optional.present(it.value) } ?: Optional.Absent,
         sortKey = sort.toApolloSortKey(),
         reverse = sort.reversed,

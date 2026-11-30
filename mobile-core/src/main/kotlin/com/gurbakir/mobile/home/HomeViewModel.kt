@@ -2,9 +2,12 @@ package com.gurbakir.mobile.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.gurbakir.mobile.catalog.HomeCollectionPreview
+import com.gurbakir.storefront.CatalogProductSummary
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,13 +21,15 @@ constructor(
     private val repository: HomeContentRepository,
     private val loadingClock: HomeLoadingClock,
     private val editorialClock: HomeEditorialClock,
-    internal val playbackCoordinator: HomePlaybackCoordinator
+    internal val playbackCoordinator: HomePlaybackCoordinator,
+    private val collectionPreview: HomeCollectionPreview
 ) : ViewModel() {
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
 
     private var requestJob: Job? = null
     private var expiryJob: Job? = null
+    private var previewJob: Job? = null
 
     init {
         start(HomeLoadTrigger.INITIAL)
@@ -47,12 +52,16 @@ constructor(
     }
 
     private fun start(trigger: HomeLoadTrigger) {
-        if (trigger == HomeLoadTrigger.EXPIRY) expiryJob?.cancel()
-        if (trigger == HomeLoadTrigger.EXPIRY) playbackCoordinator.reconcile(null)
+        if (trigger == HomeLoadTrigger.EXPIRY) {
+            previewJob?.cancel()
+            expiryJob?.cancel()
+            playbackCoordinator.reconcile(null)
+        }
         _state.update { current ->
             val retained = if (trigger == HomeLoadTrigger.EXPIRY) null else current.presentation
             current.copy(
                 presentation = retained?.copy(refreshing = true),
+                collectionProducts = if (retained == null) emptyList() else current.collectionProducts,
                 loading = retained == null,
                 slowLoading = false,
                 requestActive = true,
@@ -88,6 +97,7 @@ constructor(
     }
 
     private fun accept(presentation: HomePresentation) {
+        previewJob?.cancel()
         val settled = presentation.copy(refreshing = false)
         playbackCoordinator.reconcile(settled)
         _state.value = HomeUiState(
@@ -99,6 +109,12 @@ constructor(
             expired = false
         )
         installExpiry(settled.editorialExpiresAtMillis)
+        val collection = settled.collectionForPreview() ?: return
+        previewJob = viewModelScope.launch {
+            val products = collectionPreview.load(collection.summary.handle)
+            ensureActive()
+            _state.update { it.copy(collectionProducts = products) }
+        }
     }
 
     private fun fail(failure: HomeLoadFailure, trigger: HomeLoadTrigger) {
@@ -109,6 +125,7 @@ constructor(
         }
         _state.value = HomeUiState(
             presentation = retained,
+            collectionProducts = if (retained != null) _state.value.collectionProducts else emptyList(),
             loading = false,
             slowLoading = false,
             requestActive = false,
@@ -142,5 +159,17 @@ data class HomeUiState(
     val slowLoading: Boolean = false,
     val requestActive: Boolean = true,
     val failure: HomeLoadFailure? = null,
-    val expired: Boolean = false
+    val expired: Boolean = false,
+    val collectionProducts: List<CatalogProductSummary> = emptyList()
 )
+
+internal fun HomePresentation.collectionForPreview(): HomeCollectionItem? =
+    if (editorial is HomeEditorialState.IntentionalEmpty ||
+        resourceStatus == HomeResourceStatus.NONE_RENDERABLE ||
+        renderedSections.any { it is HomeRenderedSection.FeaturedProduct }
+    ) {
+        null
+    } else {
+        renderedSections.filterIsInstance<HomeRenderedSection.CollectionGrid>()
+            .firstNotNullOfOrNull { it.items.firstOrNull() }
+    }

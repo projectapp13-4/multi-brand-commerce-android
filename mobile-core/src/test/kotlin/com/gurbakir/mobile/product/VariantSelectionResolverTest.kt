@@ -91,6 +91,20 @@ class VariantSelectionResolverTest {
     }
 
     @Test
+    fun `an option stays sellable while any matching variant is available in either provider order`() {
+        val product = productFixture()
+        val size = product.options.first()
+        for (variants in listOf(product.variants, product.variants.reversed())) {
+            val sizes = VariantSelectionResolver.valueStates(product.copy(variants = variants), size, emptyMap())
+            assertTrue(sizes.single { it.name == "Small" }.hasAvailableMatch)
+        }
+        val soldOut = product.copy(variants = product.variants.map { it.copy(availableForSale = false) })
+        val small = VariantSelectionResolver.valueStates(soldOut, size, emptyMap()).single { it.name == "Small" }
+        assertTrue(small.existsForCurrentSelection)
+        assertFalse(small.hasAvailableMatch)
+    }
+
+    @Test
     fun `complete unavailable variant is inspectable but never creates purchase intent`() {
         val state =
             ProductDetailUiState(

@@ -17,7 +17,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.waitUntilExactlyOneExists
 import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -52,7 +52,8 @@ class SearchScreenTest {
                 actions(openProduct = { opened = it })
             )
         }
-        composeRule.onNodeWithTag(SearchTestTags.GRID).performScrollToIndex(2)
+        composeRule.onNodeWithTag(SearchTestTags.GRID)
+            .performScrollToNode(hasTestTag(CatalogTestTags.product(product.handle)))
         composeRule.onNodeWithTag(CatalogTestTags.product(product.handle)).assertIsDisplayed()
         composeRule.onNodeWithTag(WishlistTestTags.toggle(product.id), useUnmergedTree = true).assertDoesNotExist()
         composeRule.onNodeWithTag(CatalogTestTags.product(product.handle)).performDeterministicClick()
@@ -129,7 +130,7 @@ class SearchScreenTest {
         }
 
         val resultGrid = composeRule.onNodeWithTag(SearchTestTags.GRID)
-        resultGrid.performScrollToIndex(2)
+        resultGrid.performScrollToNode(hasTestTag(CatalogTestTags.product(product.handle)))
         composeRule.waitForIdle()
         composeRule
             .onNodeWithTag(CatalogTestTags.product(product.handle))
@@ -141,10 +142,10 @@ class SearchScreenTest {
             .assertIsDisplayed()
             .performDeterministicClick()
         composeRule.waitForIdle()
-        resultGrid.performScrollToIndex(1)
+        resultGrid.performScrollToNode(hasTestTag(SearchTestTags.RESULT_COUNT))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SearchTestTags.RESULT_COUNT).assertIsDisplayed()
-        resultGrid.performScrollToIndex(3)
+        resultGrid.performScrollToNode(hasTestTag(SearchTestTags.LOAD_MORE))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(SearchTestTags.LOAD_MORE).performDeterministicClick()
         composeRule.waitForIdle()

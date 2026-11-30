@@ -26,14 +26,19 @@ internal object VariantSelectionResolver {
         selection: Map<String, String>
     ): List<ProductOptionValueState> {
         val otherSelections = selection - option.name
+        val availability = mutableMapOf<String, Boolean>()
+        for (variant in product.variants) {
+            if (variant.matchesPartial(otherSelections)) {
+                val value = variant.valueFor(option.name) ?: continue
+                availability[value] = variant.availableForSale || availability[value] == true
+            }
+        }
         return option.values.map { value ->
-            val candidate = otherSelections + (option.name to value.name)
-            val matches = product.variants.filter { variant -> variant.matchesPartial(candidate) }
             ProductOptionValueState(
                 name = value.name,
                 selected = selection[option.name] == value.name,
-                existsForCurrentSelection = matches.isNotEmpty(),
-                hasAvailableMatch = matches.any { it.availableForSale }
+                existsForCurrentSelection = value.name in availability,
+                hasAvailableMatch = availability[value.name] == true
             )
         }
     }
@@ -43,12 +48,11 @@ internal object VariantSelectionResolver {
         optionName: String,
         value: String,
         currentSelection: Map<String, String>
-    ): Boolean =
-        product.options.any { option -> option.name == optionName && option.values.any { it.name == value } } &&
-            product.variants.any { variant ->
-                variant.availableForSale &&
-                    variant.matchesPartial((currentSelection - optionName) + (optionName to value))
-            }
+    ): Boolean {
+        val candidate = currentSelection + (optionName to value)
+        return product.options.any { option -> option.name == optionName && option.values.any { it.name == value } } &&
+            product.variants.any { variant -> variant.availableForSale && variant.matchesPartial(candidate) }
+    }
 
     fun restoreSelection(product: StorefrontProductDetail, restored: Map<String, String>): Map<String, String> =
         restored
@@ -62,8 +66,9 @@ internal object VariantSelectionResolver {
     private fun StorefrontProductVariant.matches(selection: Map<String, String>): Boolean =
         selectedOptions.size == selection.size && matchesPartial(selection)
 
-    private fun StorefrontProductVariant.matchesPartial(selection: Map<String, String>): Boolean {
-        val values = selectedOptions.associate { it.name to it.value }
-        return selection.all { (name, value) -> values[name] == value }
-    }
+    private fun StorefrontProductVariant.matchesPartial(selection: Map<String, String>): Boolean =
+        selection.all { (name, value) -> valueFor(name) == value }
+
+    private fun StorefrontProductVariant.valueFor(name: String): String? =
+        selectedOptions.lastOrNull { it.name == name }?.value
 }

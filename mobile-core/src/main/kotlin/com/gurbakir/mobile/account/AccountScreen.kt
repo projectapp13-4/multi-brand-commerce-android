@@ -6,19 +6,16 @@ package com.gurbakir.mobile.account
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -33,12 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -46,6 +41,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.DestinationLevel
@@ -89,7 +85,7 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
         title = stringResource(R.string.account_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.testTag(AccountTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        titleAlignment = DestinationTitleAlignment.START
     ) { padding ->
         LazyColumn(
             modifier =
@@ -114,7 +110,7 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
 
             when {
                 state.summary != null -> {
-                    item { AccountIdentitySummary(state.summary) }
+                    item { AccountIdentitySummary(state.summary, !state.busy, actions.onProfile) }
                     item {
                         AccountCustomerTasks(
                             actions = actions,
@@ -198,32 +194,27 @@ private fun AccountProgress(phase: AccountPhase) {
 }
 
 @Composable
-private fun AccountIdentitySummary(summary: AccountSummary) {
-    val spacing = LocalBrandSpacing.current
-    Row(
-        modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.SUMMARY),
-        horizontalArrangement = Arrangement.spacedBy(spacing.generousDp.dp),
-        verticalAlignment = Alignment.CenterVertically
+private fun AccountIdentitySummary(summary: AccountSummary, enabled: Boolean, onProfile: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        color = colors.primaryContainer,
+        contentColor = colors.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth().testTag(AccountTestTags.SUMMARY)
     ) {
-        Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            shape = CircleShape
-        ) {
-            Icon(
-                painter = painterResource(R.drawable.ic_nav_account),
-                contentDescription = null,
-                modifier = Modifier.padding(spacing.normalDp.dp).size(20.dp)
+        Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp)) {
+            Text(
+                text = summary.displayName,
+                style = LocalBrandEditorialTypography.current.hero,
+                modifier = Modifier.semantics { heading() }.testTag(AccountTestTags.DISPLAY_NAME)
             )
+            TextButton(
+                onClick = onProfile,
+                enabled = enabled,
+                modifier = Modifier.testTag(AccountTestTags.PROFILE)
+            ) {
+                Text(stringResource(R.string.profile_title))
+            }
         }
-        Text(
-            text = summary.displayName,
-            style = MaterialTheme.typography.titleMedium,
-            modifier =
-                Modifier.weight(1f)
-                    .semantics { heading() }
-                    .testTag(AccountTestTags.DISPLAY_NAME)
-        )
     }
 }
 
@@ -290,10 +281,10 @@ private fun AccountSignInCard(
     onDetailsExpandedChanged: (Boolean) -> Unit
 ) {
     val spacing = LocalBrandSpacing.current
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(spacing.generousDp.dp),
@@ -301,7 +292,7 @@ private fun AccountSignInCard(
         ) {
             Text(
                 text = stringResource(R.string.account_sign_in_heading),
-                style = MaterialTheme.typography.titleMedium,
+                style = LocalBrandEditorialTypography.current.hero,
                 modifier = Modifier.semantics { heading() }
             )
             Text(
@@ -315,6 +306,7 @@ private fun AccountSignInCard(
                     shape = MaterialTheme.shapes.small,
                     modifier =
                         Modifier.fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .focusRequester(signInFocusRequester)
                             .focusable()
                             .testTag(AccountTestTags.SIGN_IN)
@@ -353,14 +345,6 @@ private fun AccountCustomerTasks(actions: AccountActions, enabled: Boolean) {
         )
         AccountDivider()
         AccountMenuRow(
-            title = stringResource(R.string.profile_title),
-            iconResource = R.drawable.ic_nav_account,
-            enabled = enabled,
-            testTag = AccountTestTags.PROFILE,
-            onClick = actions.onProfile
-        )
-        AccountDivider()
-        AccountMenuRow(
             title = stringResource(R.string.account_manage_addresses),
             iconResource = R.drawable.ic_account_address,
             enabled = enabled,
@@ -382,6 +366,7 @@ private fun AccountSupportAndPrivacy(
     val expandedDescription = stringResource(R.string.state_expanded)
     val collapsedDescription = stringResource(R.string.state_collapsed)
     Column(modifier = Modifier.fillMaxWidth()) {
+        ShoppingLinks(actions)
         AccountSectionHeading(R.string.account_support_privacy_heading)
         AccountMenuRow(
             title = stringResource(R.string.legal_support_title),
@@ -424,6 +409,8 @@ private fun AccountSupportAndPrivacy(
 
 @Composable
 private fun LocalDataPanel(actions: AccountActions) {
+    val requester = remember { BringIntoViewRequester() }
+    LaunchedEffect(requester) { requester.bringIntoView() }
     val spacing = LocalBrandSpacing.current
     Column(
         modifier =
@@ -432,7 +419,7 @@ private fun LocalDataPanel(actions: AccountActions) {
                     start = spacing.generousDp.dp,
                     end = spacing.generousDp.dp,
                     bottom = spacing.normalDp.dp
-                ).testTag(AccountTestTags.LOCAL_DATA_PANEL),
+                ).bringIntoViewRequester(requester).testTag(AccountTestTags.LOCAL_DATA_PANEL),
         verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
     ) {
         Text(
@@ -451,6 +438,13 @@ private fun LocalDataPanel(actions: AccountActions) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+    }
+}
+
+@Composable
+private fun ShoppingLinks(actions: AccountActions) {
+    Column(Modifier.fillMaxWidth().padding(bottom = 16.dp)) {
+        AccountSectionHeading(R.string.account_shopping_heading)
         actions.onSearchHistory?.let { onClick ->
             AccountMenuRow(
                 title = stringResource(R.string.account_manage_search_history),
@@ -495,8 +489,8 @@ private fun AccountSectionHeading(titleResource: Int) {
     val spacing = LocalBrandSpacing.current
     Text(
         text = stringResource(titleResource),
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = LocalBrandEditorialTypography.current.title,
+        color = MaterialTheme.colorScheme.onSurface,
         modifier =
             Modifier.fillMaxWidth()
                 .padding(bottom = spacing.normalDp.dp)
