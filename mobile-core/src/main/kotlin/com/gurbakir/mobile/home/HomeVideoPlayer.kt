@@ -12,11 +12,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
@@ -39,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -65,7 +68,9 @@ import kotlinx.coroutines.delay
 internal fun HomeVideoPlayer(
     section: HomeRenderedSection.Video,
     coordinator: HomePlaybackCoordinator,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    maxMediaHeight: Dp = Dp.Infinity,
+    presentation: HomeScreenPresentation? = null
 ) {
     var session by remember(section.stableId, section.revisionKey) { mutableStateOf(coordinator.session(section)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
@@ -86,6 +91,8 @@ internal fun HomeVideoPlayer(
             VideoPoster(
                 section = section,
                 coordinator = coordinator,
+                maxMediaHeight = maxMediaHeight,
+                presentation = presentation,
                 retry = terminalReason != null,
                 onPlay = {
                     val existing = session.currentAttempt
@@ -103,6 +110,7 @@ internal fun HomeVideoPlayer(
                 }
             )
         } else {
+            if (presentation != null) HomeSectionHeading(section.title)
             val attempt = requireNotNull(session.currentAttempt)
             ActiveHomeVideoPlayer(
                 request =
@@ -170,57 +178,88 @@ private data class HomePlayerCallbacks(
 )
 
 @Composable
+@Suppress("LongParameterList") // Presentation bounds and playback actions belong to separate owners.
 private fun VideoPoster(
     section: HomeRenderedSection.Video,
     coordinator: HomePlaybackCoordinator,
+    maxMediaHeight: Dp,
+    presentation: HomeScreenPresentation?,
     retry: Boolean,
     onPlay: () -> Unit
 ) {
-    val poster = section.poster
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
         val source = section.sources.firstOrNull()
-        val viewportHeight = if (source == null) {
-            HOME_VIDEO_MIN_HEIGHT
+        val viewportHeight = homeVideoViewportHeight(maxWidth, source?.width ?: 0, source?.height ?: 0, maxMediaHeight)
+        val ratio = if (presentation == HomeScreenPresentation.Standard) section.portraitPosterRatio() else null
+        if (ratio != null &&
+            usePortraitVideoFeature(maxWidth, viewportHeight, ratio, LocalDensity.current.fontScale)
+        ) {
+            val posterWidth = minOf(maxWidth * PORTRAIT_POSTER_WIDTH_FRACTION, viewportHeight * ratio)
+            PortraitVideoFeature(
+                section = section,
+                coordinator = coordinator,
+                modifier = Modifier.width(posterWidth).aspectRatio(ratio),
+                retry = retry,
+                onPlay = onPlay
+            )
         } else {
-            homeVideoViewportHeight(maxWidth, source.width, source.height)
-        }
-        Box(modifier = Modifier.fillMaxWidth().height(viewportHeight), contentAlignment = Alignment.Center) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxSize().testTag(HomeTestTags.VIDEO_POSTER),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                if (poster == null) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                        Text(section.altText, modifier = Modifier.padding(16.dp))
-                    }
-                } else {
-                    HomeV2Image(
-                        content = HomeV2ImageContent(poster, section.altText, section.revisionKey),
-                        coordinator = coordinator,
-                        modifier = Modifier.fillMaxSize(),
-                        shape = MaterialTheme.shapes.medium
-                    )
-                }
-            }
-            FilledIconButton(
-                onClick = onPlay,
-                colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surface.copy(alpha = POSTER_CONTROL_ALPHA),
-                    contentColor = MaterialTheme.colorScheme.onSurface
-                ),
-                modifier = Modifier.size(POSTER_CONTROL_SIZE).testTag(HomeTestTags.videoPlay(section.stableId))
-            ) {
-                Icon(
-                    painterResource(if (retry) R.drawable.ic_refresh else R.drawable.ic_play),
-                    contentDescription = stringResource(if (retry) R.string.retry else R.string.home_video_play)
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (presentation != null) HomeSectionHeading(section.title)
+                StackedVideoPoster(section, coordinator, viewportHeight, retry, onPlay)
             }
         }
     }
 }
 
+@Composable
+private fun StackedVideoPoster(
+    section: HomeRenderedSection.Video,
+    coordinator: HomePlaybackCoordinator,
+    viewportHeight: Dp,
+    retry: Boolean,
+    onPlay: () -> Unit
+) {
+    val poster = section.poster
+    Box(
+        modifier = Modifier.fillMaxWidth().height(viewportHeight),
+        contentAlignment = Alignment.Center
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            modifier = Modifier.fillMaxSize().testTag(HomeTestTags.VIDEO_POSTER),
+            shape = MaterialTheme.shapes.medium
+        ) {
+            if (poster == null) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                    Text(section.altText, modifier = Modifier.padding(16.dp))
+                }
+            } else {
+                HomeV2Image(
+                    content = HomeV2ImageContent(poster, section.altText, section.revisionKey),
+                    coordinator = coordinator,
+                    modifier = Modifier.fillMaxSize(),
+                    shape = MaterialTheme.shapes.medium
+                )
+            }
+        }
+        FilledIconButton(
+            onClick = onPlay,
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = POSTER_CONTROL_ALPHA),
+                contentColor = MaterialTheme.colorScheme.onSurface
+            ),
+            modifier = Modifier.size(POSTER_CONTROL_SIZE).testTag(HomeTestTags.videoPlay(section.stableId))
+        ) {
+            Icon(
+                painterResource(if (retry) R.drawable.ic_refresh else R.drawable.ic_play),
+                contentDescription = stringResource(if (retry) R.string.retry else R.string.home_video_play)
+            )
+        }
+    }
+}
+
 private const val POSTER_CONTROL_ALPHA = 0.92f
+private const val PORTRAIT_POSTER_WIDTH_FRACTION = 0.5f
 private val POSTER_CONTROL_SIZE = 48.dp
 
 @Composable
@@ -444,10 +483,18 @@ private const val HOME_PLAYBACK_DEADLINE_POLL_MILLIS = 100L
 private val HOME_VIDEO_MIN_HEIGHT = 220.dp
 private val HOME_VIDEO_MAX_HEIGHT = 480.dp
 
-internal fun homeVideoViewportHeight(width: Dp, videoWidth: Int, videoHeight: Int): Dp {
-    if (videoWidth <= 0 || videoHeight <= 0) return HOME_VIDEO_MIN_HEIGHT
-    return (width * (videoHeight.toFloat() / videoWidth))
-        .coerceIn(HOME_VIDEO_MIN_HEIGHT, HOME_VIDEO_MAX_HEIGHT)
+internal fun homeVideoViewportHeight(
+    width: Dp,
+    videoWidth: Int,
+    videoHeight: Int,
+    maxMediaHeight: Dp = Dp.Infinity
+): Dp {
+    val height = if (videoWidth > 0 && videoHeight > 0) {
+        (width * (videoHeight.toFloat() / videoWidth)).coerceIn(HOME_VIDEO_MIN_HEIGHT, HOME_VIDEO_MAX_HEIGHT)
+    } else {
+        HOME_VIDEO_MIN_HEIGHT
+    }
+    return minOf(height, maxMediaHeight.coerceAtLeast(POSTER_CONTROL_SIZE))
 }
 
 private tailrec fun Context.findActivity(): Activity? = when (this) {

@@ -5,5 +5,6 @@ data class WishlistActions(
     val onRetry: () -> Unit,
     val onOpenProduct: (String) -> Unit,
     val onRemove: (String) -> Unit,
-    val onClear: () -> Unit
+    val onClear: () -> Unit,
+    val onOpenCart: (() -> Unit)? = null
 )

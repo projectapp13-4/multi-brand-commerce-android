@@ -3,6 +3,7 @@
 
 package com.gurbakir.mobile.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.Icon
@@ -25,6 +28,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -32,9 +36,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 
@@ -76,15 +82,20 @@ fun DestinationScaffold(
         "Secondary destinations must retain their Up action."
     }
     Scaffold(
-        modifier = modifier.fillMaxSize().semantics { paneTitle = title },
+        modifier = modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .semantics { paneTitle = title },
         contentWindowInsets = WindowInsets.safeDrawing,
         topBar = {
             if (topBar != DestinationTopBar.NONE) {
+                val style = destinationTitleStyle(level)
+                val barHeight = destinationBarHeight(topBar, style)
                 val titleContent: @Composable () -> Unit = {
                     if (topBar == DestinationTopBar.TITLE) {
                         Text(
                             title,
-                            style = MaterialTheme.typography.titleMedium,
+                            style = style,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.optionalTestTag(titleTestTag).semantics { heading() }
@@ -103,7 +114,7 @@ fun DestinationScaffold(
                     DestinationTitleAlignment.START ->
                         TopAppBar(
                             title = titleContent,
-                            expandedHeight = COMPACT_TOP_BAR_HEIGHT,
+                            expandedHeight = barHeight,
                             navigationIcon = navigationIcon,
                             actions = actions
                         )
@@ -111,7 +122,7 @@ fun DestinationScaffold(
                     DestinationTitleAlignment.CENTER ->
                         CenterAlignedTopAppBar(
                             title = titleContent,
-                            expandedHeight = COMPACT_TOP_BAR_HEIGHT,
+                            expandedHeight = barHeight,
                             navigationIcon = navigationIcon,
                             actions = actions
                         )
@@ -121,6 +132,21 @@ fun DestinationScaffold(
         bottomBar = bottomBar,
         content = content
     )
+}
+
+@Composable
+private fun destinationTitleStyle(level: DestinationLevel): TextStyle = when {
+    level == DestinationLevel.SECONDARY -> MaterialTheme.typography.titleMedium
+    LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE -> LocalBrandEditorialTypography.current.title
+    else -> LocalBrandEditorialTypography.current.hero
+}
+
+@Composable
+private fun destinationBarHeight(topBar: DestinationTopBar, style: TextStyle): Dp {
+    if (topBar == DestinationTopBar.ACTIONS) return COMPACT_TOP_BAR_HEIGHT
+    val lineHeight = style.lineHeight.takeIf { it.isSp } ?: MaterialTheme.typography.titleLarge.lineHeight
+    val verticalPadding = LocalBrandSpacing.current.generousDp.dp
+    return with(LocalDensity.current) { (lineHeight.toDp() + verticalPadding).coerceAtLeast(COMPACT_TOP_BAR_HEIGHT) }
 }
 
 @Composable

@@ -16,7 +16,7 @@
     <string name="home_browse_categories">Kategorileri keşfet</string>
     <string name="home_error_title">İçerik yüklenemedi</string>
     <string name="home_slow_loading_title">Yükleme beklenenden uzun sürüyor</string>
-    <string name="home_slow_loading_body">İçeriği yüklemeyi sürdürüyoruz. İsterseniz yeniden deneyebilirsiniz.</string>
+    <string name="home_loading_browse_hint">Ana sayfa yüklenirken kategorilere göz atabilirsiniz.</string>
     <string name="home_error_connection">Mağaza içeriği yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
     <string name="home_error_configuration">Mağaza içeriği bu yapılandırmada kullanılamıyor.</string>
     <string name="home_error_service">Mağaza içeriği şu anda yüklenemedi.</string>
@@ -27,6 +27,10 @@
     <string name="home_nonrenderable">İçerik seçimi mevcut, ancak ürün bilgileri şu anda gösterilemiyor.</string>
     <string name="categories_title">Kategoriler</string>
     <string name="categories_empty">Şu anda gösterilecek kategori yok.</string>
+    <plurals name="catalog_subcategories">
+        <item quantity="one">%d alt kategori</item>
+        <item quantity="other">%d alt kategori</item>
+    </plurals>
     <string name="categories_partial_error">Bazı kategoriler yüklenemedi. Görünen kategoriler korunuyor.</string>
     <string name="catalog_error_connection">Katalog yüklenemedi. Bağlantınızı kontrol edip yeniden deneyin.</string>
     <string name="catalog_error_configuration">Katalog bu yapılandırmada kullanılamıyor.</string>
@@ -76,7 +80,6 @@
     <string name="route_recovery_home">Ana sayfaya dön</string>
     <string name="legal_support_title">Yard&#305;m ve Politikalar</string>
     <string name="legal_support_home_title">Yard&#305;m ve yasal bilgiler</string>
-    <string name="legal_support_home_summary">Destek, gizlilik, ko&#351;ullar, kargo ve iade politikalar&#305;n&#305; g&#246;r&#252;nt&#252;leyin.</string>
     <string name="legal_support_home_action">Yard&#305;m ve politikalar&#305; a&#231;</string>
     <string name="back">Geri</string>
     <string name="state_expanded">A&#231;&#305;k</string>
@@ -158,7 +161,6 @@
     <string name="cart_decrease">Azalt</string>
     <string name="cart_increase">Art&#305;r</string>
     <string name="cart_quantity">Adet: %1$d</string>
-    <string name="cart_open_product">&#220;r&#252;n&#252; a&#231;</string>
     <string name="cart_remove">Kald&#305;r</string>
     <string name="cart_subtotal">Ara toplam</string>
     <string name="cart_estimated_total">Tahmini toplam</string>
@@ -208,7 +210,6 @@
     <string name="checkout_error_fatal">Checkout g&#252;venli bi&#231;imde ba&#351;lat&#305;lamad&#305;. Sepet korunuyor.</string>
     <string name="account_title">Hesap</string>
     <string name="profile_title">Profil</string>
-    <string name="profile_heading">Profil bilgileri</string>
     <string name="profile_scope_explanation">Adınızı ve soyadınızı buradan güncelleyebilirsiniz. E-posta ve telefon bilgileri bu ekranda değiştirilemez.</string>
     <string name="profile_first_name">Ad</string>
     <string name="profile_last_name">Soyad</string>
@@ -224,12 +225,11 @@
     <string name="profile_failure_save_unconfirmed">Kay&#305;t sonucunun Shopify taraf&#305;nda uygulan&#305;p uygulanmad&#305;&#287;&#305; do&#287;rulanamad&#305;. Yeniden kaydetmeden &#246;nce sunucu de&#287;erlerini y&#252;kleyin.</string>
     <string name="profile_notice_saved">Profil Shopify taraf&#305;ndan kaydedildi ve do&#287;ruland&#305;.</string>
     <string name="profile_notice_no_changes">Kaydedilecek bir de&#287;i&#351;iklik yok.</string>
-    <string name="primary_home">Ana</string>
-    <string name="primary_catalog">Ürün</string>
+    <string name="primary_home">Ana sayfa</string>
+    <string name="primary_catalog">Keşfet</string>
     <string name="primary_search">Ara</string>
     <string name="primary_saved">Listem</string>
     <string name="primary_account">Hesap</string>
-    <string name="account_sign_in_heading">Giri&#351; yap&#305;n</string>
     <string name="account_signed_out_benefit">Sipari&#351;lerinizi, profilinizi ve kay&#305;tl&#305; adreslerinizi g&#246;rmek i&#231;in giri&#351; yap&#305;n.</string>
     <string name="account_hosted_sign_in_explanation">Giri&#351;, g&#252;venli taray&#305;c&#305;n&#305;zda e-posta adresiniz ve tek kullan&#305;ml&#305;k kodla devam eder. Uygulama parolan&#305;z&#305; veya do&#287;rulama kodunu istemez.</string>
     <string name="account_sign_in">Giri&#351; yap</string>
@@ -268,7 +268,6 @@
     <string name="account_failure_service">Hesap bilgileri &#351;u anda kullan&#305;lam&#305;yor. Yeniden deneyin.</string>
     <string name="account_manage_addresses">Adresler</string>
     <string name="address_list_title">Adresler</string>
-    <string name="address_list_heading">Kay&#305;tl&#305; adresleriniz</string>
     <string name="address_market_explanation">Desteklenen bölgedeki adreslerinizi burada yönetin. Adresler hesabınıza kaydedilir; bu cihazda kalıcı olarak tutulmaz.</string>
     <string name="address_create">Yeni adres ekle</string>
     <string name="address_empty_title">Kay&#305;tl&#305; adres yok</string>
@@ -320,7 +319,6 @@
     <string name="address_failure_unsupported_country">Bu adres desteklenen b&#246;lgenin d&#305;&#351;&#305;nda oldu&#287;u i&#231;in bu s&#252;r&#252;mde d&#252;zenlenemez.</string>
     <string name="account_manage_orders">Siparişler</string>
     <string name="order_list_title">Siparişler</string>
-    <string name="order_list_heading">Sipariş geçmişiniz</string>
     <string name="order_privacy_explanation">Siparişleriniz yalnızca giriş yaptığınız hesapta gösterilir. Sipariş, adres ve takip bilgileri bu cihazda saklanmaz.</string>
     <string name="order_empty_title">Henüz sipariş yok</string>
     <string name="order_empty_message">Bu müşteri hesabıyla verilmiş bir sipariş bulunamadı. Başka bir hesap kullandıysanız doğru hesapla giriş yapın.</string>

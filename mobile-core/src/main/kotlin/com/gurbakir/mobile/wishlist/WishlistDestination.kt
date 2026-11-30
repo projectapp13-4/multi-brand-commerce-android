@@ -9,13 +9,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
-import com.gurbakir.foundation.config.ApplicationCapability
 import com.gurbakir.foundation.config.ApplicationComposition
 import com.gurbakir.foundation.config.PrimaryNavigationDestination
 import com.gurbakir.mobile.catalog.CatalogPresentation
 import com.gurbakir.mobile.navigatePrimary
 import com.gurbakir.mobile.navigateProduct
-import com.gurbakir.mobile.navigation.CategoriesRoute
+import com.gurbakir.mobile.navigation.CartRoute
 
 @Composable
 internal fun WishlistDestination(
@@ -43,7 +42,8 @@ internal fun WishlistDestination(
                 onRetry = viewModel::refresh,
                 onOpenProduct = navController::navigateProduct,
                 onRemove = viewModel::remove,
-                onClear = viewModel::clear
+                onClear = viewModel::clear,
+                onOpenCart = { navController.navigate(CartRoute) }
             )
     )
 }

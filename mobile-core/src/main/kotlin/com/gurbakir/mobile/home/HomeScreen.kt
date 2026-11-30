@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,9 +42,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.gurbakir.foundation.ui.LocalBrandEditorialTypography
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.CommerceStatePanel
@@ -121,23 +123,19 @@ fun HomeScreen(
                 }
             }
         ) {
-            if (screenPresentation is HomeScreenPresentation.Gallery) {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val previewMaxHeight = (
-                        maxHeight - scaffoldPadding.calculateTopPadding() -
-                            scaffoldPadding.calculateBottomPadding() - spacing.compactDp.dp * 2
-                        ).coerceAtLeast(48.dp)
-                    HomeContentList(state, actions, wishlist, scaffoldPadding, screenPresentation, previewMaxHeight)
-                }
-            } else {
-                HomeContentList(state, actions, wishlist, scaffoldPadding, screenPresentation, Dp.Infinity)
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val previewMaxHeight = (
+                    maxHeight - scaffoldPadding.calculateTopPadding() -
+                        scaffoldPadding.calculateBottomPadding() - spacing.compactDp.dp * 2
+                    ).coerceAtLeast(48.dp)
+                HomeContentList(state, actions, wishlist, scaffoldPadding, screenPresentation, previewMaxHeight)
             }
         }
     }
 }
 
 @Composable
-@Suppress("LongParameterList") // Reuse the unchanged list; only Gallery measures a preview viewport.
+@Suppress("LongParameterList") // The list shares one inset-aware viewport across editorial media.
 private fun HomeContentList(
     state: HomeUiState,
     actions: HomeActions,
@@ -187,6 +185,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeStateItems(
                     CommerceStatePanel(
                         title = stringResource(R.string.home_unavailable_title),
                         body = stringResource(R.string.home_nonrenderable),
+                        primaryActionLabel = stringResource(R.string.home_browse_categories),
+                        onPrimaryAction = actions.openCategories,
                         testTag = HomeTestTags.NONRENDERABLE
                     )
                 }
@@ -222,7 +222,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeStateItems(
 
                         is HomeRenderedSection.Video -> {
                             if (actions.playbackCoordinator != null) {
-                                videoSection(section, actions, actions.playbackCoordinator)
+                                videoSection(
+                                    section,
+                                    actions,
+                                    actions.playbackCoordinator,
+                                    previewMaxHeight,
+                                    screenPresentation
+                                )
                             }
                         }
                     }
@@ -235,23 +241,25 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeStateItems(
             }
             state.failure?.let { failure ->
                 item {
-                    HomeSectionError(failure, actions.refreshContent, HomeTestTags.REFRESH_FAILURE, partial = true)
+                    HomePartialError(failure, actions.refreshContent)
                 }
             }
         }
 
-        state.slowLoading -> item { HomeSlowLoadingPanel(actions.refreshContent, HomeTestTags.SLOW_LOADING) }
+        state.slowLoading -> item { HomeSlowLoadingPanel(actions.openCategories) }
 
         state.loading -> item { HomeSectionSkeleton(HomeTestTags.PRODUCT_RANGE_LOADING) }
 
         state.failure != null -> item {
-            HomeSectionError(state.failure, actions.refreshContent, HomeTestTags.HOME_ERROR)
+            HomeSectionError(state.failure, actions.refreshContent, actions.openCategories)
         }
 
         else -> item {
             CommerceStatePanel(
                 title = stringResource(R.string.home_unavailable_title),
                 body = stringResource(R.string.home_unavailable),
+                primaryActionLabel = stringResource(R.string.home_browse_categories),
+                onPrimaryAction = actions.openCategories,
                 testTag = HomeTestTags.HOME_ERROR
             )
         }
@@ -264,10 +272,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.collectionGridSection
     onOpenCollection: (String) -> Unit,
     onOpenCategories: () -> Unit
 ) {
-    item {
+    item(key = section.stableId) {
         Column(
             modifier = Modifier.fillMaxWidth().testTag(HomeTestTags.PRODUCT_RANGE),
-            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.generousDp.dp)
+            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp)
         ) {
             HomeSectionHeading(section.title, R.string.home_view_all_collections, onOpenCategories)
             ProductRange(section.items, onOpenCollection)
@@ -281,7 +289,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.featuredProductSectio
     onSetWishlist: ((String, Boolean) -> Unit)?,
     wishlist: WishlistMembershipUiState?
 ) {
-    item {
+    item(key = section.stableId) {
         Column(
             modifier = Modifier.fillMaxWidth().testTag(HomeTestTags.FEATURED),
             verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.generousDp.dp)
@@ -298,17 +306,31 @@ private fun androidx.compose.foundation.lazy.LazyListScope.featuredProductSectio
 
 @Composable
 internal fun HomeSectionHeading(title: HomeText, actionResourceId: Int? = null, onAction: () -> Unit = {}) {
+    val titleContent: @Composable (Modifier) -> Unit = { modifier ->
+        Text(
+            text = title.resolve(),
+            style = LocalBrandEditorialTypography.current.title,
+            modifier = modifier.semantics { heading() }.testTag(HomeTestTags.TITLE)
+        )
+    }
+    if (actionResourceId == null) {
+        titleContent(Modifier.fillMaxWidth())
+        return
+    }
+    if (LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE) {
+        Column {
+            titleContent(Modifier.fillMaxWidth())
+            TextButton(onClick = onAction) { Text(stringResource(actionResourceId)) }
+        }
+        return
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title.resolve(),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f).semantics { heading() }.testTag(HomeTestTags.TITLE)
-        )
-        actionResourceId?.let { resourceId -> TextButton(onClick = onAction) { Text(stringResource(resourceId)) } }
+        titleContent(Modifier.weight(1f))
+        TextButton(onClick = onAction) { Text(stringResource(actionResourceId)) }
     }
 }
 
@@ -317,18 +339,29 @@ private fun ProductRange(items: List<HomeCollectionItem>, onOpenCollection: (Str
     if (items.isEmpty()) return
     val spacing = LocalBrandSpacing.current
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columns = homeProductRangeColumnCount(maxWidth, LocalDensity.current.fontScale)
+        val fontScale = LocalDensity.current.fontScale
+        val columns = homeProductRangeColumnCount(maxWidth, fontScale)
         val gap = spacing.normalDp.dp
-        val itemWidth = (maxWidth - gap * (columns - 1)) / columns
-        Column(verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)) {
-            items.chunked(columns).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)
-                ) {
-                    rowItems.forEach { item ->
-                        CollectionTile(item, { onOpenCollection(item.summary.handle) }, Modifier.width(itemWidth))
+        if (fontScale >= LARGE_TEXT_FONT_SCALE) {
+            Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                items.forEach { item ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpenCollection(item.summary.handle) }
+                            .testTag(HomeTestTags.collection(item.stableId)),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
+                    ) {
+                        HomeMedia(item.summary.media, item.label.resolve(), Modifier.size(64.dp), ContentScale.Crop)
+                        Text(item.label.resolve(), style = MaterialTheme.typography.bodyLarge)
                     }
+                }
+            }
+        } else {
+            val peek = if (items.size > columns) 24.dp else 0.dp
+            val itemWidth = ((maxWidth - gap * (columns - 1) - peek) / columns).coerceIn(48.dp, 240.dp)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                items(items, key = { it.stableId }) { item ->
+                    CollectionTile(item, { onOpenCollection(item.summary.handle) }, Modifier.width(itemWidth))
                 }
             }
         }
@@ -359,10 +392,8 @@ private fun CollectionTile(item: HomeCollectionItem, onClick: () -> Unit, modifi
         )
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().heightIn(min = HOME_COLLECTION_LABEL_MIN_HEIGHT)
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -399,7 +430,6 @@ private fun FeaturedProductCard(item: HomeFeaturedItem, onClick: () -> Unit, wis
 }
 
 private const val HOME_FEATURED_ASPECT_RATIO = 16f / 10f
-private val HOME_COLLECTION_LABEL_MIN_HEIGHT = 48.dp
 
 object HomeTestTags {
     const val ROOT = "home-root"

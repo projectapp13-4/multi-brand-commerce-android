@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -105,12 +104,11 @@ private fun ProfileScreenContent(
     ) {
         item {
             Text(
-                text = stringResource(R.string.profile_heading),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
+                text = stringResource(R.string.profile_scope_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        item { Text(stringResource(R.string.profile_scope_explanation), style = MaterialTheme.typography.bodyMedium) }
         if (state.busy) {
             item {
                 LinearProgressIndicator(
@@ -178,11 +176,13 @@ private fun ProfileForm(
             focusRequester = lastNameFocus,
             keyboardAction = focusManager::clearFocus
         )
-        Text(
-            stringResource(R.string.profile_unsaved_explanation),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        if (state.dirty) {
+            Text(
+                stringResource(R.string.profile_unsaved_explanation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
         Button(
             onClick = actions.onSave,
             enabled = state.canSave,

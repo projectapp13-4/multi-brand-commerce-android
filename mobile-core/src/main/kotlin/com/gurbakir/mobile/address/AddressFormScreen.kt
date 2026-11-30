@@ -42,7 +42,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.error
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -110,21 +109,18 @@ private fun AddressFormContent(state: AddressFormUiState, actions: AddressFormAc
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
         item {
-            Text(
-                text =
-                    stringResource(
-                        if (state.isCreate) R.string.address_create_heading else R.string.address_edit_heading
-                    ),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-        }
-        item { Text(stringResource(R.string.address_form_explanation), style = MaterialTheme.typography.bodyMedium) }
-        item {
-            Text(
-                text = stringResource(R.string.address_country_value),
-                modifier = Modifier.testTag(AddressFormTestTags.COUNTRY)
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)) {
+                Text(
+                    text = stringResource(R.string.address_country_value),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.testTag(AddressFormTestTags.COUNTRY)
+                )
+                Text(
+                    text = stringResource(R.string.address_form_explanation),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         if (state.busy) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth().testTag(AddressFormTestTags.PROGRESS)) }
@@ -174,7 +170,15 @@ private fun LazyListScope.addressFormBodyItems(
         if (state.isCreate) {
             item { MakeDefaultControl(state, actions.onMakeDefaultChanged) }
         }
-        item { Text(stringResource(R.string.address_unsaved_explanation)) }
+        if (state.dirty) {
+            item {
+                Text(
+                    stringResource(R.string.address_unsaved_explanation),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
         item {
             val focusManager = LocalFocusManager.current
             Button(
@@ -397,7 +401,7 @@ internal val ADDRESS_FORM_FIELDS =
         CustomerAddressField.PHONE
     )
 
-private const val ADDRESS_FORM_HEADER_ITEM_COUNT = 3
+private const val ADDRESS_FORM_HEADER_ITEM_COUNT = 1
 
 object AddressFormTestTags {
     const val ROOT = "address-form-root"

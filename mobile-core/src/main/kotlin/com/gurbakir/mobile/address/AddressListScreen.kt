@@ -5,14 +5,14 @@ package com.gurbakir.mobile.address
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -28,7 +28,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -91,19 +90,18 @@ private fun AddressListContent(
                 .testTag(AddressListTestTags.CONTENT),
         contentPadding =
             padding.withDestinationSpacing(
-                horizontal = spacing.sectionDp.dp,
-                vertical = spacing.sectionDp.dp
+                horizontal = spacing.generousDp.dp,
+                vertical = spacing.generousDp.dp
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
         item {
             Text(
-                text = stringResource(R.string.address_list_heading),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() }
+                text = stringResource(R.string.address_market_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        item { Text(stringResource(R.string.address_market_explanation)) }
         if (state.busy) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth().testTag(AddressListTestTags.PROGRESS)) }
         }
@@ -162,52 +160,60 @@ private fun AddressEmpty() {
 @Composable
 private fun AddressCard(address: AddressContent, enabled: Boolean, actions: AddressListActions) {
     val spacing = LocalBrandSpacing.current
-    Card(modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.card(address.id))) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(spacing.normalDp.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
-        ) {
-            if (address.isDefault) {
-                Text(
-                    text = stringResource(R.string.address_default_badge),
-                    style = MaterialTheme.typography.labelLarge
-                )
-            }
+    Column(
+        modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.card(address.id)),
+        verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
+    ) {
+        if (address.isDefault) {
+            Text(
+                text = stringResource(R.string.address_default_badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary
+            )
+        }
+        Column {
             address.formatted.filter(String::isNotBlank).forEach { line -> Text(line) }
-            if (!address.isSupported) {
-                Text(stringResource(R.string.address_unsupported_country))
-            }
+        }
+        if (!address.isSupported) {
+            Text(stringResource(R.string.address_unsupported_country), style = MaterialTheme.typography.bodyMedium)
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)) {
             if (address.isSupported) {
                 OutlinedButton(
                     onClick = { actions.onEdit(address.id) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.edit(address.id))
+                    modifier = Modifier.testTag(AddressListTestTags.edit(address.id))
                 ) {
                     Text(stringResource(R.string.address_edit))
                 }
                 if (!address.isDefault) {
-                    OutlinedButton(
+                    TextButton(
                         onClick = { actions.onSetDefault(address.id) },
                         enabled = enabled,
-                        modifier =
-                            Modifier.fillMaxWidth().testTag(AddressListTestTags.setDefault(address.id))
+                        modifier = Modifier.testTag(AddressListTestTags.setDefault(address.id))
                     ) {
                         Text(stringResource(R.string.address_set_default))
                     }
                 }
             }
-            if (address.isDefault) {
-                Text(stringResource(R.string.address_default_delete_explanation))
-            } else {
+            if (!address.isDefault) {
                 TextButton(
                     onClick = { actions.onDelete(address.id) },
                     enabled = enabled,
-                    modifier = Modifier.fillMaxWidth().testTag(AddressListTestTags.delete(address.id))
+                    modifier = Modifier.testTag(AddressListTestTags.delete(address.id))
                 ) {
                     Text(stringResource(R.string.address_delete))
                 }
             }
         }
+        if (address.isDefault) {
+            Text(
+                stringResource(R.string.address_default_delete_explanation),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

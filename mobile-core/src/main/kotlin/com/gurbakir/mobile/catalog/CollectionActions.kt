@@ -9,5 +9,6 @@ data class CollectionActions(
     val onProductTypeToggled: (String) -> Unit,
     val onLoadMore: () -> Unit,
     val onOpenProduct: (String) -> Unit = {},
-    val onSetWishlist: ((String, Boolean) -> Unit)? = null
+    val onSetWishlist: ((String, Boolean) -> Unit)? = null,
+    val onOpenCart: (() -> Unit)? = null
 )

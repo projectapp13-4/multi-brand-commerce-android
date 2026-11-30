@@ -8,13 +8,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationDrawerItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
+import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -27,19 +24,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Suppress("LongParameterList") // NavigationSuite item contract is explicit at the call site.
-internal fun NavigationSuiteScope.AppNavigationItem(
+@Composable
+internal fun AppNavigationItem(
+    layoutType: NavigationSuiteType,
     selected: Boolean,
     onClick: () -> Unit,
     @StringRes labelResourceId: Int,
     @StringRes accessibilityLabelResourceId: Int = labelResourceId,
-    alwaysShowLabel: Boolean = true,
     showLabel: Boolean = true,
     @DrawableRes selectedIconResourceId: Int,
     @DrawableRes unselectedIconResourceId: Int,
-    testTag: String,
-    colors: NavigationSuiteItemColors
+    testTag: String
 ) {
-    item(
+    val scheme = MaterialTheme.colorScheme
+    NavigationSuiteItem(
+        navigationSuiteType = layoutType,
         selected = selected,
         onClick = onClick,
         icon = {
@@ -49,9 +48,7 @@ internal fun NavigationSuiteScope.AppNavigationItem(
                         if (selected) selectedIconResourceId else unselectedIconResourceId
                     ),
                 contentDescription =
-                    if (showLabel &&
-                        (alwaysShowLabel || selected)
-                    ) {
+                    if (showLabel) {
                         null
                     } else {
                         stringResource(accessibilityLabelResourceId)
@@ -76,8 +73,13 @@ internal fun NavigationSuiteScope.AppNavigationItem(
         } else {
             null
         },
-        alwaysShowLabel = alwaysShowLabel,
-        colors = colors,
+        colors = ShortNavigationBarItemDefaults.colors(
+            selectedIconColor = scheme.onPrimary,
+            selectedTextColor = scheme.primary,
+            selectedIndicatorColor = scheme.primary,
+            unselectedIconColor = scheme.onSurfaceVariant,
+            unselectedTextColor = scheme.onSurfaceVariant
+        ),
         modifier =
             Modifier.sizeIn(
                 minWidth = MINIMUM_TOUCH_TARGET_SIZE,
@@ -87,38 +89,8 @@ internal fun NavigationSuiteScope.AppNavigationItem(
     )
 }
 
-@Composable
-internal fun commerceNavigationItemColors(): NavigationSuiteItemColors {
-    val scheme = MaterialTheme.colorScheme
-    val indicator = scheme.primary.copy(alpha = NAVIGATION_INDICATOR_ALPHA)
-    return NavigationSuiteDefaults.itemColors(
-        navigationBarItemColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = scheme.primary,
-            selectedTextColor = scheme.primary,
-            indicatorColor = indicator,
-            unselectedIconColor = scheme.onSurfaceVariant,
-            unselectedTextColor = scheme.onSurfaceVariant
-        ),
-        navigationRailItemColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = scheme.primary,
-            selectedTextColor = scheme.primary,
-            indicatorColor = indicator,
-            unselectedIconColor = scheme.onSurfaceVariant,
-            unselectedTextColor = scheme.onSurfaceVariant
-        ),
-        navigationDrawerItemColors = NavigationDrawerItemDefaults.colors(
-            selectedContainerColor = indicator,
-            selectedIconColor = scheme.primary,
-            selectedTextColor = scheme.primary,
-            unselectedIconColor = scheme.onSurfaceVariant,
-            unselectedTextColor = scheme.onSurfaceVariant
-        )
-    )
-}
-
 internal fun navigationIconTestTag(itemTestTag: String, selected: Boolean): String =
     "$itemTestTag-icon-${if (selected) "selected" else "unselected"}"
 
 private val NAVIGATION_ICON_SIZE = 24.dp
 private val MINIMUM_TOUCH_TARGET_SIZE = 48.dp
-private const val NAVIGATION_INDICATOR_ALPHA = 0.08f

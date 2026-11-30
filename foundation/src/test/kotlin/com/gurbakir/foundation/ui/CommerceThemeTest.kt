@@ -135,6 +135,7 @@ class CommerceThemeTest {
             actual.map { it.lineHeight }
         )
         assertTrue(actual.all { it.fontFamily == FontFamily.SansSerif })
+        assertEquals(FontFamily.Serif, tokens.toEditorialTypography(BrandFontFamilies()).hero.fontFamily)
         assertEquals(tokens.headlineLarge, tokens.editorialHero)
         assertEquals(tokens.titleLarge, tokens.editorialTitle)
     }

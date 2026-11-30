@@ -67,7 +67,8 @@ The current pre-tester platform implementation is recorded in
 [Gür Bakır pre-tester platform alignment](product-quality/GURBAKIR-PRETESTER-PLATFORM-PR1.md).
 The second pull request's current implementation and visual evidence are in
 [Gür Bakır pre-tester UI refinement](product-quality/GURBAKIR-PRETESTER-UI-PR2.md).
-The shared commerce v3 refinement and its acceptance status are tracked in
+The [November shared shopping UI](product-quality/MULTIBRAND-COMMERCE-UI-V3.md#shared-shopping-ui-2026-11-30) covers the current browsing, product, cart and account layouts.
+The earlier shared commerce v3 refinement and its acceptance status are tracked in
 [Multi-Brand commerce UI v3](product-quality/MULTIBRAND-COMMERCE-UI-V3.md).
 That workstream's dated 0.3.0 artifact and Turkish runtime smoke remain historical
 evidence. The current [shared commerce remediation program](remediation/PRODUCTION-DEFECT-REMEDIATION-PLAN.md)

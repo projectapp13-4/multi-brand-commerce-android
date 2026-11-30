@@ -29,7 +29,11 @@ import com.gurbakir.mobile.config.BuildConfigurationSource
 import com.gurbakir.mobile.localization.withAppLocale
 import com.gurbakir.mobile.navigation.CartRoute
 import com.gurbakir.mobile.navigation.HomeRoute
+import com.gurbakir.mobile.navigation.ProductRoute
 import com.gurbakir.mobile.navigation.WishlistRoute
+import com.gurbakir.mobile.product.ProductDetailActions
+import com.gurbakir.mobile.product.ProductDetailScreen
+import com.gurbakir.mobile.product.ProductDetailUiState
 import com.gurbakir.mobile.wishlist.WishlistActions
 import com.gurbakir.mobile.wishlist.WishlistResolvedEntry
 import com.gurbakir.mobile.wishlist.WishlistScreen
@@ -98,6 +102,26 @@ private fun Stage4EvidenceApp(screen: Stage4EvidenceScreen) {
                 content =
                     ProductionDestinationContent(
                         home = {},
+                        product = {
+                            val product = evidenceProduct()
+                            ProductDetailScreen(
+                                ProductDetailUiState(
+                                    product.copy(
+                                        availableForSale = false,
+                                        variants = product.variants.map { it.copy(availableForSale = false) }
+                                    )
+                                ),
+                                ProductDetailActions(
+                                    onBack = { navController.popBackStackOrHome() },
+                                    onBrowse = { navController.navigate(HomeRoute) },
+                                    onRetry = {},
+                                    onSelectOption = { _, _ -> },
+                                    onSelectMedia = {},
+                                    onOpenMediaViewer = {},
+                                    onCloseMediaViewer = {}
+                                )
+                            )
+                        },
                         wishlist = {
                             WishlistScreen(
                                 state = screen.wishlistState(),
@@ -152,6 +176,7 @@ private fun Stage4EvidenceScreen.cartState(): CartState = when (this) {
                 )
         )
 
+    Stage4EvidenceScreen.PRODUCT_SOLD_OUT,
     Stage4EvidenceScreen.WISHLIST_SAVED,
     Stage4EvidenceScreen.WISHLIST_STORAGE_ERROR -> CartState()
 }
@@ -238,6 +263,7 @@ private fun evidenceCartLineId(): SensitiveCartLineId =
     }
 
 private enum class Stage4EvidenceScreen(val route: Any) {
+    PRODUCT_SOLD_OUT(ProductRoute("gid://gurbakir/Product/evidence")),
     WISHLIST_SAVED(WishlistRoute),
     WISHLIST_STORAGE_ERROR(WishlistRoute),
     CART_CUSTOMER(CartRoute),

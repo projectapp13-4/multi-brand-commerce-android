@@ -124,13 +124,17 @@ class TumiArtGalleryPolishEvidenceTest {
         capture("collection-bottom")
         assertComplete(CatalogTestTags.productPrice(products.last().handle))
         val price = rule.onNodeWithTag(CatalogTestTags.productPrice(products.last().handle), true)
-            .fetchSemanticsNode().boundsInRoot
-        val bounds = grid.fetchSemanticsNode().boundsInRoot
-        val navigationInset = ViewCompat.getRootWindowInsets(rule.activity.window.decorView)
+            .fetchSemanticsNode()
+        val viewport = grid.fetchSemanticsNode().boundsInWindow
+        val window = rule.activity.window.decorView
+        val navigationInset = ViewCompat.getRootWindowInsets(window)
             ?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+        val priceTop = price.positionInWindow.y
+        val priceBottom = priceTop + price.size.height
+        val navigationTop = window.height - navigationInset
         assertTrue(
-            "Last complete price can scroll above the system navigation area",
-            price.bottom <= bounds.bottom - navigationInset + 1f
+            "Full price [$priceTop, $priceBottom] must fit inside viewport $viewport above nav at $navigationTop",
+            priceTop >= viewport.top - 1f && priceBottom <= minOf(viewport.bottom, navigationTop.toFloat()) + 1f
         )
 
         var removed = 0

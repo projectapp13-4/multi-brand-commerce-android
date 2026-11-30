@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -31,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.PriceBlock
 import com.gurbakir.mobile.ui.PriceBlockEmphasis
 import com.gurbakir.mobile.wishlist.WishlistProductAction
@@ -93,15 +95,14 @@ internal fun CatalogProductTile(
 
 @Composable
 private fun CatalogProductTitle(product: CatalogProductSummary, gallery: Boolean, modifier: Modifier = Modifier) {
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE
     Text(
         text = product.title,
-        style = if (gallery) {
-            MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold)
-        } else {
-            MaterialTheme.typography.bodyMedium
-        },
-        minLines = if (gallery) PRODUCT_TITLE_LINES else 1,
-        maxLines = if (gallery) Int.MAX_VALUE else PRODUCT_TITLE_LINES,
+        style = MaterialTheme.typography.bodyMedium.copy(
+            fontWeight = if (gallery) FontWeight.SemiBold else FontWeight.Medium
+        ),
+        minLines = if (largeText && !gallery) 1 else PRODUCT_TITLE_LINES,
+        maxLines = if (gallery || largeText) Int.MAX_VALUE else PRODUCT_TITLE_LINES,
         overflow = TextOverflow.Ellipsis,
         modifier = modifier.testTag(CatalogTestTags.productTitle(product.handle))
     )
@@ -111,15 +112,11 @@ private fun CatalogProductTitle(product: CatalogProductSummary, gallery: Boolean
 private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean) {
     var mediaFailed by remember(product.media?.uri) { mutableStateOf(false) }
     Surface(
-        color = if (gallery) {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        } else {
-            MaterialTheme.colorScheme.surface
-        },
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = if (gallery) MaterialTheme.shapes.small else MaterialTheme.shapes.medium,
         modifier =
             Modifier.fillMaxWidth()
-                .aspectRatio(if (gallery) GALLERY_PRODUCT_MEDIA_RATIO else PRODUCT_MEDIA_RATIO)
+                .aspectRatio(PRODUCT_MEDIA_RATIO)
                 .testTag(CatalogTestTags.productMedia(product.handle))
     ) {
         Box(contentAlignment = Alignment.Center) {
@@ -127,15 +124,23 @@ private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean
                 AsyncImage(
                     model = media.uri.toASCIIString(),
                     contentDescription = media.altText ?: product.title,
-                    contentScale = ContentScale.Fit,
+                    contentScale = if (gallery) ContentScale.Fit else ContentScale.Crop,
                     modifier = Modifier.fillMaxSize(),
                     onError = { mediaFailed = true },
                     onSuccess = { mediaFailed = false }
                 )
             }
-            if (gallery && (product.media == null || mediaFailed)) {
+            if (product.media == null || mediaFailed) {
                 Text(
-                    stringResource(R.string.gallery_image_unavailable),
+                    stringResource(
+                        if (product.media == null &&
+                            !gallery
+                        ) {
+                            R.string.cart_no_image
+                        } else {
+                            R.string.gallery_image_unavailable
+                        }
+                    ),
                     Modifier.padding(8.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -146,5 +151,4 @@ private fun CatalogProductMedia(product: CatalogProductSummary, gallery: Boolean
 }
 
 private const val PRODUCT_TITLE_LINES = 2
-private const val PRODUCT_MEDIA_RATIO = 1f
-private const val GALLERY_PRODUCT_MEDIA_RATIO = 4f / 5f
+private const val PRODUCT_MEDIA_RATIO = 4f / 5f

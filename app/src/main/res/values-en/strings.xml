@@ -14,7 +14,6 @@
     <string name="home_browse_categories">Browse categories</string>
     <string name="home_error_title">Content could not load</string>
     <string name="home_slow_loading_title">Loading is taking longer than expected</string>
-    <string name="home_slow_loading_body">We are still loading this content. You can try again if you prefer.</string>
     <string name="home_error_connection">Store content could not load. Check your connection and try again.</string>
     <string name="home_error_configuration">Store content is unavailable in this configuration.</string>
     <string name="home_error_service">Store content could not load right now.</string>
@@ -69,7 +68,6 @@
     <string name="legal_support_details_show">Source and version details</string>
     <string name="legal_support_details_hide">Hide source details</string>
     <string name="legal_support_home_title">Help and legal information</string>
-    <string name="legal_support_home_summary">View support, privacy, terms, shipping, and return policies.</string>
     <string name="legal_support_home_action">Open help and policies</string>
     <string name="legal_support_page_support">Support and contact</string>
     <string name="legal_support_page_support_summary">G&#252;r Bak&#305;r contact channels for product, order, and care questions.</string>
@@ -171,7 +169,6 @@
     <string name="cart_decrease">Decrease</string>
     <string name="cart_increase">Increase</string>
     <string name="cart_quantity">Quantity: %1$d</string>
-    <string name="cart_open_product">Open product</string>
     <string name="cart_remove">Remove</string>
     <string name="cart_subtotal">Subtotal</string>
     <string name="cart_estimated_total">Estimated total</string>
@@ -218,7 +215,6 @@
     <string name="checkout_error_fatal">Checkout could not start safely. The cart is retained.</string>
     <string name="account_title">Account</string>
     <string name="profile_title">Profile</string>
-    <string name="profile_heading">Profile information</string>
     <string name="profile_scope_explanation">Update your first and last name here. Email and phone details cannot be changed on this screen.</string>
     <string name="profile_first_name">First name</string>
     <string name="profile_last_name">Last name</string>
@@ -236,10 +232,9 @@
     <string name="profile_notice_no_changes">There are no changes to save.</string>
     <string name="primary_home">Home</string>
     <string name="primary_catalog">Shop</string>
-    <string name="primary_search">Find</string>
+    <string name="primary_search">Search</string>
     <string name="primary_saved">My list</string>
     <string name="primary_account">Account</string>
-    <string name="account_sign_in_heading">Sign in</string>
     <string name="account_signed_out_benefit">Sign in to view your orders, profile, and saved addresses.</string>
     <string name="account_hosted_sign_in_explanation">Sign-in continues in your secure browser using your email and a one-time code. The app never asks for your password or verification code.</string>
     <string name="account_sign_in">Sign in</string>
@@ -274,7 +269,6 @@
     <string name="account_failure_service">Account information is unavailable right now. Try again.</string>
     <string name="account_manage_addresses">Addresses</string>
     <string name="address_list_title">Addresses</string>
-    <string name="address_list_heading">Your saved addresses</string>
     <string name="address_market_explanation">Manage your Turkey addresses here. They are saved to your account and are not stored on this device.</string>
     <string name="address_create">Add a new address</string>
     <string name="address_empty_title">No saved addresses</string>
@@ -326,7 +320,6 @@
     <string name="address_failure_unsupported_country">This address is outside Turkey and cannot be edited in this version.</string>
     <string name="account_manage_orders">Orders</string>
     <string name="order_list_title">Orders</string>
-    <string name="order_list_heading">Your order history</string>
     <string name="order_privacy_explanation">Orders appear only while you are signed in. Order, address, and tracking details are not saved on this device.</string>
     <string name="order_empty_title">No orders yet</string>
     <string name="order_empty_message">No order was found for this customer account. If you used another account, sign in with the correct account.</string>

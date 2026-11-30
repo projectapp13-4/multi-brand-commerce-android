@@ -10,5 +10,6 @@ data class SearchActions(
     val onClearHistory: () -> Unit,
     val onHistoryEnabledChanged: (Boolean) -> Unit,
     val onOpenProduct: (String) -> Unit = {},
-    val onSetWishlist: ((String, Boolean) -> Unit)? = null
+    val onSetWishlist: ((String, Boolean) -> Unit)? = null,
+    val onOpenCart: (() -> Unit)? = null
 )

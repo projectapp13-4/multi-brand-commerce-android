@@ -12,6 +12,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -262,6 +264,42 @@ class HomeScreenTest {
             HomeActions(refreshContent = {})
         )
         composeRule.onNodeWithTag(HomeTestTags.NONRENDERABLE).assertIsDisplayed()
+    }
+
+    @Test
+    fun portraitVideoOffersOnePlayTargetAndStacksBelowItsTitleAtLargeText() {
+        val fixture = videoSection()
+        val section = fixture.copy(
+            sources = listOf(fixture.sources.single().copy(width = 200, height = 300)),
+            poster = media().copy(uri = URI("file:///android_asset/fixture-poster.png"), width = 200, height = 300)
+        )
+        val coordinator = HomePlaybackCoordinator(StorefrontMediaPolicy("example.com"), HomePlaybackClock { 0 })
+        var fontScale by mutableStateOf(1f)
+        composeRule.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale)) {
+                CoreTestTheme {
+                    Box(Modifier.requiredWidth(360.dp).fillMaxHeight()) {
+                        HomeScreen(
+                            presentationState(sections = listOf(section)),
+                            "Test",
+                            HomeActions(refreshContent = {}, playbackCoordinator = coordinator)
+                        )
+                    }
+                }
+            }
+        }
+        val title = composeRule.onNodeWithTag(HomeTestTags.TITLE, useUnmergedTree = true)
+        val poster = composeRule.onNodeWithTag(HomeTestTags.VIDEO_POSTER, useUnmergedTree = true)
+        val play = composeRule.onNodeWithTag(HomeTestTags.videoPlay(section.stableId))
+        play.assertHasClickAction().assertIsDisplayed()
+        composeRule.onAllNodes(hasAnyAncestor(hasTestTag(HomeTestTags.video(section.stableId))) and hasClickAction())
+            .assertCountEquals(1)
+        assertTrue(title.fetchSemanticsNode().boundsInRoot.right <= poster.fetchSemanticsNode().boundsInRoot.left)
+        composeRule.runOnIdle { fontScale = 1.5f }
+        play.assertHasClickAction().assertIsDisplayed()
+        assertTrue(title.fetchSemanticsNode().boundsInRoot.bottom <= poster.fetchSemanticsNode().boundsInRoot.top)
+        composeRule.runOnIdle { assertEquals(null, coordinator.session(section).currentAttempt) }
     }
 
     @Test

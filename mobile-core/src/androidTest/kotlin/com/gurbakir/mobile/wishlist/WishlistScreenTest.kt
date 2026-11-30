@@ -45,6 +45,13 @@ class WishlistScreenTest {
     }
 
     @Test
+    fun wishlistOpensCartWithoutSavedItems() {
+        wishlistGraph(WishlistUiState())
+        composeRule.onNodeWithTag(WishlistTestTags.CART).performDeterministicClick()
+        composeRule.onNodeWithTag("wishlist-journey-cart").assertIsDisplayed()
+    }
+
+    @Test
     fun wishlistWithoutSearchItemOpensProduct() {
         val product = product()
         wishlistGraph(WishlistUiState(entries = listOf(WishlistResolvedEntry(product.id, 1L, product = product))))
@@ -80,6 +87,12 @@ class WishlistScreenTest {
                                 androidx.compose.ui.Modifier.testTag("wishlist-journey-product")
                             )
                         },
+                        cart = {
+                            androidx.compose.material3.Text(
+                                "Cart",
+                                androidx.compose.ui.Modifier.testTag("wishlist-journey-cart")
+                            )
+                        },
                         wishlist = {
                             WishlistScreen(
                                 state,
@@ -90,7 +103,8 @@ class WishlistScreenTest {
                                             composition
                                         )
                                     },
-                                    onOpenProduct = nav::navigateProduct
+                                    onOpenProduct = nav::navigateProduct,
+                                    onOpenCart = { nav.navigate(com.gurbakir.mobile.navigation.CartRoute) }
                                 )
                             )
                         }

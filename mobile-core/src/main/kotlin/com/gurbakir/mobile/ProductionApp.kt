@@ -17,21 +17,27 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRailDefaults
+import androidx.compose.material3.ShortNavigationBarDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItemColors
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScope
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -146,7 +152,6 @@ import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
 import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
 import com.gurbakir.mobile.ui.PrimaryNavigationPresentation
-import com.gurbakir.mobile.ui.commerceNavigationItemColors
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.update.UpdatePolicyDestination
 import com.gurbakir.mobile.wishlist.WishlistDestination
@@ -166,7 +171,7 @@ fun MobileCoreApp(
     catalogPresentation: CatalogPresentation = CatalogPresentation.Standard,
     productPresentation: ProductDetailPresentation = ProductDetailPresentation.Standard,
     homePresentation: HomeScreenPresentation = HomeScreenPresentation.Standard,
-    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.STANDARD
+    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.ADAPTIVE_CAPTION
 ) {
     validateCustomerAccountBindings(applicationComposition, customerAccountBindings)
     val darkTheme = !LocalInspectionMode.current && isSystemInDarkTheme()
@@ -254,7 +259,7 @@ fun ProductionAppShell(
     currentDestination: NavDestination?,
     modifier: Modifier = Modifier,
     applicationComposition: ApplicationComposition,
-    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.STANDARD,
+    primaryNavigationPresentation: PrimaryNavigationPresentation = PrimaryNavigationPresentation.ADAPTIVE_CAPTION,
     overlay: @Composable BoxScope.() -> Unit = {},
     content: @Composable () -> Unit
 ) {
@@ -264,118 +269,72 @@ fun ProductionAppShell(
     }
     val defaultLayoutType =
         NavigationSuiteScaffoldDefaults.calculateFromAdaptiveInfo(currentWindowAdaptiveInfo())
-    val alwaysShowPrimaryLabels = LocalDensity.current.fontScale < LARGE_TEXT_FONT_SCALE
-    val useCaption = primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION &&
-        !alwaysShowPrimaryLabels && defaultLayoutType == NavigationSuiteType.NavigationBar
-    val navigationItemColors = commerceNavigationItemColors()
-    // Keep the opt-in NavHost owner stable across routes, text sizes and adaptive layouts.
-    if (primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION) {
-        Surface(
-            modifier = modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION),
-            color = MaterialTheme.colorScheme.background,
-            contentColor = MaterialTheme.colorScheme.onBackground
-        ) {
-            NavigationSuiteScaffoldLayout(
-                layoutType =
-                    if (primaryDestination == null) NavigationSuiteType.None else defaultLayoutType,
-                navigationSuite = {
-                    if (primaryDestination != null) {
-                        Column {
-                            if (useCaption) {
-                                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                                    Text(
-                                        stringResource(primaryDestination.presentation().accessibilityLabelResourceId),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        textAlign = TextAlign.Center,
-                                        modifier = Modifier.fillMaxWidth()
-                                            .padding(
-                                                horizontal = LocalBrandSpacing.current.normalDp.dp,
-                                                vertical = LocalBrandSpacing.current.compactDp.dp
-                                            )
-                                            .testTag("production-primary-caption")
-                                    )
-                                }
-                            }
-                            NavigationSuite(layoutType = defaultLayoutType) {
-                                ProductionPrimaryNavigation(
-                                    navController,
-                                    currentDestination,
-                                    applicationComposition,
-                                    alwaysShowLabels = alwaysShowPrimaryLabels,
-                                    showLabels = !useCaption,
-                                    colors = navigationItemColors
+    val compact = defaultLayoutType == NavigationSuiteType.NavigationBar
+    val layoutType = if (compact) NavigationSuiteType.ShortNavigationBarCompact else defaultLayoutType
+    val largeText = LocalDensity.current.fontScale >= LARGE_TEXT_FONT_SCALE
+    val useCaption =
+        compact && largeText && primaryNavigationPresentation == PrimaryNavigationPresentation.ADAPTIVE_CAPTION
+    val scheme = MaterialTheme.colorScheme
+    Surface(modifier = modifier, color = scheme.background, contentColor = scheme.onBackground) {
+        NavigationSuiteScaffoldLayout(
+            navigationSuiteType = if (primaryDestination == null) NavigationSuiteType.None else layoutType,
+            navigationSuite = {
+                if (primaryDestination != null) {
+                    Column(Modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION)) {
+                        if (compact) HorizontalDivider(color = scheme.outlineVariant)
+                        if (useCaption) {
+                            Text(
+                                stringResource(primaryDestination.presentation().accessibilityLabelResourceId),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                                    .padding(horizontal = LocalBrandSpacing.current.normalDp.dp)
+                                    .testTag("production-primary-caption")
+                            )
+                        }
+                        NavigationSuite(
+                            navigationSuiteType = layoutType,
+                            colors = NavigationSuiteDefaults.colors(
+                                shortNavigationBarContainerColor = scheme.surface,
+                                navigationRailContainerColor = scheme.surface
+                            )
+                        ) {
+                            applicationComposition.primaryNavigation.destinations.forEach { primary ->
+                                val destination = primary.presentation()
+                                val selected = primary == primaryDestination
+                                AppNavigationItem(
+                                    layoutType = layoutType,
+                                    selected = selected,
+                                    onClick = { navController.navigatePrimary(primary, applicationComposition) },
+                                    labelResourceId = destination.labelResourceId,
+                                    accessibilityLabelResourceId = destination.accessibilityLabelResourceId,
+                                    showLabel = !largeText || (selected && !useCaption),
+                                    selectedIconResourceId = destination.selectedIconResourceId,
+                                    unselectedIconResourceId = destination.unselectedIconResourceId,
+                                    testTag = destination.testTag
                                 )
                             }
                         }
                     }
                 }
-            ) {
-                Box(Modifier.fillMaxSize()) {
-                    content()
-                    overlay()
-                }
             }
-        }
-        return
-    }
-    NavigationSuiteScaffold(
-        modifier =
-            modifier.then(
-                if (primaryDestination == null) {
-                    Modifier
-                } else {
-                    Modifier.testTag(ProductionTestTags.PRIMARY_NAVIGATION)
-                }
-            ),
-        navigationSuiteItems = {
-            if (primaryDestination != null) {
-                ProductionPrimaryNavigation(
-                    navController,
-                    currentDestination,
-                    applicationComposition,
-                    alwaysShowPrimaryLabels,
-                    true,
-                    navigationItemColors
+        ) {
+            val consumedInsets = if (primaryDestination == null) {
+                Modifier
+            } else {
+                Modifier.consumeWindowInsets(
+                    if (compact) {
+                        ShortNavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
+                    } else {
+                        NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
+                    }
                 )
             }
-        },
-        layoutType =
-            if (primaryDestination == null) {
-                NavigationSuiteType.None
-            } else {
-                defaultLayoutType
+            Box(Modifier.fillMaxSize().then(consumedInsets)) {
+                content()
+                overlay()
             }
-    ) {
-        Box(modifier = Modifier.fillMaxSize()) {
-            content()
-            overlay()
         }
-    }
-}
-
-@Suppress("LongParameterList") // Visual policy is independent from application-owned navigation and route state.
-private fun NavigationSuiteScope.ProductionPrimaryNavigation(
-    navController: NavHostController,
-    currentDestination: NavDestination?,
-    applicationComposition: ApplicationComposition,
-    alwaysShowLabels: Boolean,
-    showLabels: Boolean,
-    colors: NavigationSuiteItemColors
-) {
-    applicationComposition.primaryNavigation.destinations.forEach { primary ->
-        val destination = primary.presentation()
-        AppNavigationItem(
-            selected = destination.matches(currentDestination),
-            onClick = { navController.navigatePrimary(primary, applicationComposition) },
-            labelResourceId = destination.labelResourceId,
-            accessibilityLabelResourceId = destination.accessibilityLabelResourceId,
-            alwaysShowLabel = alwaysShowLabels,
-            showLabel = showLabels,
-            selectedIconResourceId = destination.selectedIconResourceId,
-            unselectedIconResourceId = destination.unselectedIconResourceId,
-            testTag = destination.testTag,
-            colors = colors
-        )
     }
 }
 
@@ -523,6 +482,7 @@ private fun CategoriesDestination(navController: NavHostController, presentation
         state = state,
         onRetry = viewModel::retry,
         onOpenCollection = { handle -> navController.navigate(CollectionRoute(handle)) },
+        onOpenCart = { navController.navigate(CartRoute) },
         presentation = presentation
     )
 }
@@ -555,6 +515,7 @@ private fun CollectionDestination(
                 onProductTypeToggled = viewModel::toggleProductType,
                 onLoadMore = viewModel::loadNextPage,
                 onOpenProduct = navController::navigateProduct,
+                onOpenCart = { navController.navigate(CartRoute) },
                 onSetWishlist = wishlist?.onSetSaved
             ),
         wishlist = wishlist?.state,
@@ -590,6 +551,7 @@ private fun SearchDestination(navController: NavHostController, applicationCompo
                 onClearHistory = viewModel::clearHistory,
                 onHistoryEnabledChanged = viewModel::setHistoryEnabled,
                 onOpenProduct = navController::navigateProduct,
+                onOpenCart = { navController.navigate(CartRoute) },
                 onSetWishlist = wishlist?.onSetSaved
             ),
         wishlist = wishlist?.state

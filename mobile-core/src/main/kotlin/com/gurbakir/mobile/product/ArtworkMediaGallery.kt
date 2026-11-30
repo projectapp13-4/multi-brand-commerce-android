@@ -201,7 +201,11 @@ internal fun ArtworkImage(
                     .semantics { liveRegion = LiveRegionMode.Polite }
                     .testTag("artwork-image-error")
             ) {
-                Text(stringResource(R.string.artwork_image_failed), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    stringResource(R.string.artwork_image_failed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (onDarkBackground) Color.White else MaterialTheme.colorScheme.onSurface
+                )
                 TextButton(
                     onClick = { attempt++ },
                     colors = ButtonDefaults.textButtonColors(

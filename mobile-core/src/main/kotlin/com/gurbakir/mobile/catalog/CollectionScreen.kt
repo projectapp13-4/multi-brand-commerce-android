@@ -49,13 +49,13 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.ui.CartIconAction
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
 import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.ui.withDestinationSpacing
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
-import com.gurbakir.mobile.wishlist.WishlistProductAction
 import com.gurbakir.mobile.wishlist.productAction
 import com.gurbakir.storefront.CollectionCatalogSort
 
@@ -71,7 +71,8 @@ fun CollectionScreen(
         level = DestinationLevel.SECONDARY,
         modifier = Modifier.testTag(CatalogTestTags.COLLECTION_ROOT),
         titleAlignment = DestinationTitleAlignment.CENTER,
-        onNavigateUp = actions.onBack
+        onNavigateUp = actions.onBack,
+        actions = { actions.onOpenCart?.let { CartIconAction(it) } }
     ) { padding ->
         if (presentation is CatalogPresentation.Gallery) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -113,8 +114,10 @@ private fun CollectionGrid(
         horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            CollectionControls(state = state, actions = actions, gallery = gallery)
+        if (!state.loadingInitial && state.initialFailure == null && !state.notFound) {
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                CollectionControls(state = state, actions = actions, gallery = gallery)
+            }
         }
         collectionStateItems(state, actions, wishlist, spacing.normalDp.dp, gallery)
     }

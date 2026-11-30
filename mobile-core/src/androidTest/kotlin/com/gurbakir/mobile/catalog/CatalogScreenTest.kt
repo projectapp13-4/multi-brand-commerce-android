@@ -9,8 +9,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -113,6 +117,39 @@ class CatalogScreenTest {
         composeRule
             .onNodeWithTag(CatalogTestTags.categoryLabel("alpha"), useUnmergedTree = true)
             .assertTextEquals("Menu label")
+    }
+
+    @Test
+    fun categoryIndexKeepsParentAboveItsChildCoversAndOpensTheSelectedChild() {
+        val parent = category("root", "Department", "Collection")
+        val children = listOf("alpha", "beta").map {
+            category(it, it, it).copy(depth = 1, parentStableId = parent.stableId)
+        }
+        var opened: String? = null
+        setCatalogContent {
+            Box(Modifier.requiredWidth(360.dp)) {
+                CategoriesScreen(CategoriesUiState.Content(listOf(parent) + children, null), {}, { opened = it })
+            }
+        }
+        val root = composeRule.onNodeWithTag(CatalogTestTags.category("root")).fetchSemanticsNode().boundsInRoot
+        val first = composeRule.onNodeWithTag(CatalogTestTags.category("alpha")).fetchSemanticsNode().boundsInRoot
+        val second = composeRule.onNodeWithTag(CatalogTestTags.category("beta"))
+        val secondBounds = second.fetchSemanticsNode().boundsInRoot
+        assertTrue(root.bottom <= first.top && root.width > first.width)
+        assertEquals(first.top, secondBounds.top, 1f)
+        assertTrue(first.right <= secondBounds.left)
+        val alphaPhoto = CatalogTestTags.categoryMedia("alpha")
+        val unavailable = InstrumentationRegistry.getInstrumentation().targetContext
+            .getString(R.string.gallery_image_unavailable)
+        composeRule.waitUntil(5_000) {
+            composeRule.onAllNodes(
+                hasAnyAncestor(hasTestTag(alphaPhoto)) and hasContentDescription(unavailable),
+                useUnmergedTree = true
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag(alphaPhoto, useUnmergedTree = true).assertHeightIsAtLeast(100.dp)
+        second.performDeterministicClick()
+        assertEquals("beta", opened)
     }
 
     @Test
@@ -270,8 +307,8 @@ class CatalogScreenTest {
                 .boundsInRoot
         val minimumTouchTarget = 48f * context.resources.displayMetrics.density
         assertTrue(
-            "Catalog media must preserve imagery in a compact square frame",
-            abs(mediaBounds.height / mediaBounds.width - 1f) < 0.03f
+            "Catalog media must use the portrait product frame",
+            abs(mediaBounds.width / mediaBounds.height - 0.8f) < 0.03f
         )
         assertTrue("Product title must precede price", titleBounds.top < priceBounds.top)
         assertTrue("Price must precede availability", priceBounds.top < availabilityBounds.top)
@@ -401,6 +438,12 @@ class CatalogScreenTest {
         assertEquals(CollectionCatalogSort.NEWEST, selected)
         grid.performScrollToIndex(1)
         composeRule.onNodeWithTag(CatalogTestTags.product(item.handle)).assertIsDisplayed()
+        val media = composeRule.onNodeWithTag(CatalogTestTags.productMedia(item.handle), useUnmergedTree = true)
+            .fetchSemanticsNode().size
+        assertTrue(
+            "The large-text product frame keeps its portrait format",
+            abs(media.width.toFloat() / media.height - 0.8f) < 0.03f
+        )
     }
 
     private fun setCatalogContent(fontScale: Float = 1f, content: @androidx.compose.runtime.Composable () -> Unit) {

@@ -4,7 +4,6 @@
 package com.gurbakir.mobile.wishlist
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,16 +11,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,7 +36,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.catalog.CatalogPresentation
@@ -49,10 +43,10 @@ import com.gurbakir.mobile.catalog.CatalogProductTile
 import com.gurbakir.mobile.catalog.catalogProductTileMinimumWidth
 import com.gurbakir.mobile.catalog.galleryProductColumnCount
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.ui.CartIconAction
 import com.gurbakir.mobile.ui.CommerceStatePanel
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
-import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.centeredDestinationContent
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.storefront.CatalogProductSummary
@@ -69,7 +63,9 @@ fun WishlistScreen(
         title = stringResource(R.string.wishlist_title),
         level = DestinationLevel.PRIMARY,
         modifier = Modifier.fillMaxSize().testTag(WishlistTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        actions = {
+            actions.onOpenCart?.let { CartIconAction(onClick = it, testTag = WishlistTestTags.CART) }
+        }
     ) { padding ->
         WishlistBody(state, actions, { confirmClear = true }, padding, presentation is CatalogPresentation.Gallery)
     }
@@ -167,34 +163,33 @@ private fun WishlistBody(
 @Composable
 private fun WishlistSummary(productCount: Int, clearEnabled: Boolean, onRequestClear: () -> Unit) {
     val spacing = LocalBrandSpacing.current
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
         ) {
             Text(
                 text = pluralStringResource(R.plurals.wishlist_product_count, productCount, productCount),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f)
+                style = MaterialTheme.typography.titleMedium
             )
-            TextButton(
-                onClick = onRequestClear,
-                enabled = clearEnabled,
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
-                modifier = Modifier.heightIn(min = 48.dp).testTag(WishlistTestTags.CLEAR)
-            ) {
-                Text(
-                    stringResource(R.string.wishlist_clear),
-                    style = MaterialTheme.typography.labelMedium
-                )
-            }
+            Text(
+                stringResource(R.string.wishlist_device_only),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Text(
-            stringResource(R.string.wishlist_device_only),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        TextButton(
+            onClick = onRequestClear,
+            enabled = clearEnabled,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            modifier = Modifier.heightIn(min = 48.dp).testTag(WishlistTestTags.CLEAR)
+        ) {
+            Text(stringResource(R.string.wishlist_clear), style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 

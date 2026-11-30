@@ -91,25 +91,24 @@ class FoundationComponentsTest {
     @Test
     fun appNavigationItemKeepsItsLabelSelectionVectorAndTouchTargetInBarAndRail() {
         val selected = mutableStateOf(false)
-        val layoutType = mutableStateOf(NavigationSuiteType.NavigationBar)
+        val layoutType = mutableStateOf(NavigationSuiteType.ShortNavigationBarCompact)
         val homeLabel =
             InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.primary_home)
         composeRule.setContent {
             TestTheme {
-                val navigationColors = commerceNavigationItemColors()
                 NavigationSuiteScaffold(
-                    navigationSuiteItems = {
+                    navigationItems = {
                         AppNavigationItem(
                             selected = selected.value,
                             onClick = { selected.value = true },
                             labelResourceId = R.string.primary_home,
                             selectedIconResourceId = R.drawable.ic_nav_home_selected,
                             unselectedIconResourceId = R.drawable.ic_nav_home,
-                            colors = navigationColors,
+                            layoutType = layoutType.value,
                             testTag = NAVIGATION_ITEM_TAG
                         )
                     },
-                    layoutType = layoutType.value
+                    navigationSuiteType = layoutType.value
                 ) {
                     Text("Shell content")
                 }

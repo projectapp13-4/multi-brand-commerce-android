@@ -17,13 +17,13 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -63,14 +64,12 @@ import com.gurbakir.mobile.catalog.CatalogError
 import com.gurbakir.mobile.catalog.CatalogProductTile
 import com.gurbakir.mobile.catalog.catalogProductTileMinimumWidth
 import com.gurbakir.mobile.core.R
+import com.gurbakir.mobile.ui.CartIconAction
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
-import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.DestinationTopBar
 import com.gurbakir.mobile.ui.consumeDestinationInsets
-import com.gurbakir.mobile.ui.withDestinationSpacing
 import com.gurbakir.mobile.wishlist.WishlistMembershipUiState
-import com.gurbakir.mobile.wishlist.WishlistProductAction
 import com.gurbakir.mobile.wishlist.productAction
 
 @Composable
@@ -93,24 +92,18 @@ private fun SearchGrid(
     padding: PaddingValues
 ) {
     val spacing = LocalBrandSpacing.current
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale)),
-        modifier =
-            Modifier.fillMaxSize()
-                .consumeDestinationInsets(padding)
-                .testTag(SearchTestTags.GRID),
-        contentPadding =
-            padding.withDestinationSpacing(
-                horizontal = spacing.generousDp.dp,
-                vertical = spacing.normalDp.dp
-            ),
-        horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) {
-            SearchInput(state, actions)
+    Column(Modifier.fillMaxSize().padding(padding).consumeDestinationInsets(padding)) {
+        SearchInput(state, actions)
+        LazyVerticalGrid(
+            state = key(state.query) { rememberLazyGridState() },
+            columns = GridCells.Adaptive(minSize = catalogProductTileMinimumWidth(LocalDensity.current.fontScale)),
+            modifier = Modifier.fillMaxWidth().weight(1f).testTag(SearchTestTags.GRID),
+            contentPadding = PaddingValues(horizontal = spacing.generousDp.dp, vertical = spacing.normalDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
+        ) {
+            searchStateItems(state, actions, wishlist)
         }
-        searchStateItems(state, actions, wishlist)
     }
 }
 
@@ -119,48 +112,24 @@ private fun SearchInput(state: SearchUiState, actions: SearchActions) {
     val spacing = LocalBrandSpacing.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val inputLabel = stringResource(R.string.search_input_label)
     val submit: () -> Unit = {
-        actions.onSubmit()
-        focusManager.clearFocus()
-        keyboardController?.hide()
+        if (state.query.isSearchableQuery()) {
+            actions.onSubmit()
+            focusManager.clearFocus()
+            keyboardController?.hide()
+        }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = spacing.generousDp.dp, vertical = spacing.normalDp.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+            horizontalArrangement = Arrangement.spacedBy(spacing.compactDp.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            OutlinedTextField(
-                value = state.query,
-                onValueChange = actions.onQueryChanged,
-                modifier =
-                    Modifier.weight(1f)
-                        .semantics { contentDescription = inputLabel }
-                        .testTag(SearchTestTags.INPUT),
-                placeholder = { Text(inputLabel) },
-                trailingIcon = {
-                    if (state.query.isNotBlank()) {
-                        IconButton(
-                            onClick = { actions.onQueryChanged("") },
-                            modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.CLEAR)
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_search_clear),
-                                contentDescription = stringResource(R.string.search_clear_query)
-                            )
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions =
-                    KeyboardActions(
-                        onSearch = { submit() }
-                    )
-            )
-            SearchSubmitAction(enabled = state.query.isNotBlank(), onSubmit = submit)
+            SearchField(state, actions, submit, Modifier.weight(1f))
+            actions.onOpenCart?.let { CartIconAction(it) }
         }
         if (state.isQueryTooShort) {
             Text(
@@ -176,15 +145,54 @@ private fun SearchInput(state: SearchUiState, actions: SearchActions) {
 }
 
 @Composable
-private fun SearchSubmitAction(enabled: Boolean, onSubmit: () -> Unit) {
-    FilledIconButton(
-        onClick = onSubmit,
-        enabled = enabled,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.SUBMIT)
-    ) {
-        Icon(painterResource(R.drawable.ic_nav_search), contentDescription = stringResource(R.string.search_title))
-    }
+private fun SearchField(state: SearchUiState, actions: SearchActions, submit: () -> Unit, modifier: Modifier) {
+    val inputLabel = stringResource(R.string.search_input_label)
+    OutlinedTextField(
+        value = state.query,
+        onValueChange = actions.onQueryChanged,
+        modifier =
+            modifier
+                .semantics { contentDescription = inputLabel }
+                .testTag(SearchTestTags.INPUT),
+        placeholder = { Text(inputLabel) },
+        leadingIcon = {
+            IconButton(
+                onClick = submit,
+                enabled = state.query.isSearchableQuery(),
+                modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.SUBMIT)
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_nav_search),
+                    contentDescription = stringResource(R.string.search_title)
+                )
+            }
+        },
+        trailingIcon = {
+            if (state.query.isNotBlank()) {
+                IconButton(
+                    onClick = { actions.onQueryChanged("") },
+                    modifier = Modifier.size(MINIMUM_TOUCH_TARGET_SIZE).testTag(SearchTestTags.CLEAR)
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_search_clear),
+                        contentDescription = stringResource(R.string.search_clear_query)
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        shape = MaterialTheme.shapes.extraLarge,
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+        ),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions =
+            KeyboardActions(
+                onSearch = { submit() }
+            )
+    )
 }
 
 private fun LazyGridScope.searchStateItems(

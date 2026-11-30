@@ -3,6 +3,7 @@ package com.gurbakir.mobile.product
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
 
 /** Finite presentation choice; commerce, provider and navigation authority remain shared. */
 sealed interface ProductDetailPresentation {
@@ -13,6 +14,11 @@ sealed interface ProductDetailPresentation {
 
 internal val LocalProductDetailPresentation = staticCompositionLocalOf<ProductDetailPresentation> {
     ProductDetailPresentation.Standard
+}
+
+internal fun ProductDetailPresentation.usesExpandedLayout(width: Dp, fontScale: Float): Boolean = when (this) {
+    ProductDetailPresentation.Standard -> isExpandedProductLayout(width)
+    is ProductDetailPresentation.Gallery -> isGalleryProductLayout(width, fontScale)
 }
 
 @Composable

@@ -1,5 +1,32 @@
 # Multi-Brand Base Commerce UI and Gür Bakır v3
 
+## Shared shopping UI, 2026-11-30
+
+This pass starts at merged main `a1adbf9`. It revises the earlier visual
+decisions for the shared shopping journey. The dated v3 observations below
+remain the record of the October candidate.
+
+- Use editorial type for the storefront masthead, destination titles and Home
+  sections. Prices, form fields and controls use the functional typeface.
+  Applications can supply their own font pair.
+- Give portrait Home videos an uncropped cover and a single Play action.
+  Shop groups collections using the selected menu hierarchy. Standard product
+  cards use a 4:5 photo preview. Gallery artwork and full product views preserve
+  the complete image.
+- Keep Search editable above its results. Shoppers can open the cart from
+  discovery, collection, search and saved products. A required-option action
+  on the product page scrolls to the first choice the shopper still needs.
+- Group cart line identity, quantity and removal together. Give account forms
+  a single page title and show draft guidance when there are unsaved edits.
+
+The opt-in `CommerceUiRuntimeEvidenceTest` runs against a configured development
+app on a disposable emulator. The `captureUi=true` argument enables captures,
+and `captureRun` gives each run its own directory. Its account, address and
+populated-cart views use controlled fixtures. Merchant imagery stays in local
+review output.
+
+## October 2026 v3 checkpoint
+
 Status: **iteration 3 UI accepted and merged; release-candidate gates open**, 2026-10-03.
 The final reviewed UI candidate is visually accepted within the evidence limits
 below. Shared UI engineering acceptance is complete; release-candidate native,

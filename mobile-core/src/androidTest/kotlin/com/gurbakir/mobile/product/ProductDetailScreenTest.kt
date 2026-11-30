@@ -3,6 +3,7 @@
 
 package com.gurbakir.mobile.product
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.runtime.CompositionLocalProvider
@@ -118,12 +119,66 @@ class ProductDetailScreenTest {
     }
 
     @Test
+    fun standardDescriptionKeepsAuthoredParagraphAndListBoundariesAtLargeText() {
+        val plain = "Product care.Wash by hand.Dry thoroughly."
+        val html = "<p>Product care.</p><ul><li>Wash by hand.</li><li>Dry thoroughly.</li></ul>"
+        val product = product().copy(description = plain, descriptionHtml = html)
+        setProductContent(fontScale = 2f) { ProductDetailScreen(ProductDetailUiState(product = product), actions()) }
+
+        composeRule.onNodeWithTag(ProductDetailTestTags.CONTENT)
+            .performScrollToNode(hasTestTag(ProductDetailTestTags.DESCRIPTION))
+        val text = composeRule.onNodeWithTag(ProductDetailTestTags.DESCRIPTION).assertIsDisplayed()
+            .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        assertEquals(
+            listOf("Product care.", "Wash by hand.", "Dry thoroughly."),
+            text.lines().filter(String::isNotBlank)
+        )
+    }
+
+    @Test
+    fun failedImageCanRetryWithoutOpeningTheViewerOrLeavingTheProduct() {
+        val fixture = java.io.File.createTempFile(
+            "product-media-retry",
+            ".png",
+            InstrumentationRegistry.getInstrumentation().targetContext.cacheDir
+        )
+        try {
+            val product = product().copy(
+                media = listOf(StorefrontProductMedia("owned", media().copy(uri = fixture.toURI())))
+            )
+            var openedViewer = 0
+            setProductContent {
+                ProductDetailScreen(ProductDetailUiState(product = product), actions(openMedia = { openedViewer++ }))
+            }
+            val retry = "artwork-image-retry"
+            composeRule.waitUntilExactlyOneExists(hasTestTag(retry), timeoutMillis = 10_000)
+            val bitmap = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
+            fixture.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            composeRule.onNodeWithTag(retry).assertIsDisplayed().performDeterministicClick()
+            composeRule.waitUntil(timeoutMillis = 10_000) {
+                listOf(retry, "artwork-image-loading").all { tag ->
+                    composeRule.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().isEmpty()
+                }
+            }
+            composeRule.onNodeWithTag(ProductDetailTestTags.MEDIA_OPEN).assertIsDisplayed()
+            assertEquals(0, openedViewer)
+        } finally {
+            fixture.delete()
+        }
+    }
+
+    @Test
     fun incompletePurchaseShowsOneInstructionWithoutRepeatingThePriceRange() {
         setProductContent { ProductDetailScreen(ProductDetailUiState(product = product()), actions()) }
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_PRICE).assertDoesNotExist()
         composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).assertIsDisplayed()
         composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
         composeRule.onNodeWithTag(ProductDetailTestTags.AVAILABILITY).assertDoesNotExist()
+        composeRule.onNodeWithTag(ProductDetailTestTags.PURCHASE_AVAILABILITY).performDeterministicClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ProductDetailTestTags.option("Size", "Small")).assertIsDisplayed()
+        composeRule.onNodeWithTag(ProductDetailTestTags.ADD_TO_CART).assertIsNotEnabled()
     }
 
     @Test

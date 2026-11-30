@@ -6,6 +6,7 @@ package com.gurbakir.mobile.account
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,8 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -50,7 +49,6 @@ import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
-import com.gurbakir.mobile.ui.DestinationTitleAlignment
 import com.gurbakir.mobile.ui.centeredDestinationContent
 import com.gurbakir.mobile.ui.consumeDestinationInsets
 import com.gurbakir.mobile.ui.withDestinationSpacing
@@ -88,8 +86,7 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
     DestinationScaffold(
         title = stringResource(R.string.account_title),
         level = DestinationLevel.PRIMARY,
-        modifier = Modifier.testTag(AccountTestTags.ROOT),
-        titleAlignment = DestinationTitleAlignment.CENTER
+        modifier = Modifier.testTag(AccountTestTags.ROOT)
     ) { padding ->
         LazyColumn(
             modifier =
@@ -155,7 +152,7 @@ fun AccountScreen(state: AccountUiState, actions: AccountActions) {
 
                 state.phase != AccountPhase.RESTORING && state.phase != AccountPhase.LOGGING_OUT -> {
                     item {
-                        AccountSignInCard(
+                        AccountSignInSection(
                             state = state,
                             actions = actions,
                             signInFocusRequester = signInFocusRequester,
@@ -206,8 +203,8 @@ private fun AccountIdentitySummary(summary: AccountSummary) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             shape = CircleShape
         ) {
             Icon(
@@ -218,7 +215,7 @@ private fun AccountIdentitySummary(summary: AccountSummary) {
         }
         Text(
             text = summary.displayName,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
             modifier =
                 Modifier.weight(1f)
                     .semantics { heading() }
@@ -282,7 +279,7 @@ private fun AccountFeedback(state: AccountUiState, actions: AccountActions) {
 }
 
 @Composable
-private fun AccountSignInCard(
+private fun AccountSignInSection(
     state: AccountUiState,
     actions: AccountActions,
     signInFocusRequester: FocusRequester,
@@ -290,31 +287,26 @@ private fun AccountSignInCard(
     onDetailsExpandedChanged: (Boolean) -> Unit
 ) {
     val spacing = LocalBrandSpacing.current
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = spacing.normalDp.dp),
+        verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(spacing.generousDp.dp),
-            verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
+        Text(
+            text = stringResource(R.string.account_signed_out_benefit),
+            style = MaterialTheme.typography.titleLarge,
+            modifier = Modifier.semantics { heading() }
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
+            itemVerticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = stringResource(R.string.account_sign_in_heading),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.semantics { heading() }
-            )
-            Text(
-                text = stringResource(R.string.account_signed_out_benefit),
-                style = MaterialTheme.typography.bodyMedium
-            )
             if (!state.retryable) {
                 Button(
                     onClick = actions.onSignIn,
                     enabled = state.canSignIn,
                     shape = MaterialTheme.shapes.small,
                     modifier =
-                        Modifier.fillMaxWidth()
+                        Modifier.defaultMinSize(minHeight = 48.dp)
                             .focusRequester(signInFocusRequester)
                             .focusable()
                             .testTag(AccountTestTags.SIGN_IN)
@@ -329,14 +321,16 @@ private fun AccountSignInCard(
                 testTag = AccountTestTags.SIGN_IN_DETAILS,
                 onExpandedChanged = onDetailsExpandedChanged
             )
-            if (detailsExpanded) {
-                Text(
-                    text = stringResource(R.string.account_hosted_sign_in_explanation),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.testTag(AccountTestTags.SIGN_IN_DETAILS_PANEL)
-                )
-            }
         }
+        if (detailsExpanded) {
+            Text(
+                text = stringResource(R.string.account_hosted_sign_in_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.testTag(AccountTestTags.SIGN_IN_DETAILS_PANEL)
+            )
+        }
+        AccountDivider()
     }
 }
 
@@ -522,7 +516,7 @@ private fun DisclosureButton(
     TextButton(
         onClick = { onExpandedChanged(!expanded) },
         modifier =
-            Modifier.fillMaxWidth()
+            Modifier.defaultMinSize(minHeight = 48.dp)
                 .semantics {
                     stateDescription = if (expanded) expandedDescription else collapsedDescription
                 }.testTag(testTag)

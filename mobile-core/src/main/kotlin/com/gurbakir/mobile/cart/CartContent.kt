@@ -15,6 +15,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
@@ -133,14 +134,18 @@ private fun CartTotals(cart: CartSummary) {
         modifier = Modifier.fillMaxWidth().testTag(CartTestTags.TOTAL),
         verticalArrangement = Arrangement.spacedBy(spacing.normalDp.dp)
     ) {
-        HorizontalDivider()
         CartTotalRow(stringResource(R.string.cart_subtotal), cart.subtotal.localizedText())
+        HorizontalDivider()
         CartTotalRow(
             stringResource(R.string.cart_estimated_total),
             cart.total.localizedText(),
             emphasized = true
         )
-        Text(stringResource(R.string.cart_totals_estimate_notice))
+        Text(
+            stringResource(R.string.cart_totals_estimate_notice),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
 }
 
@@ -149,6 +154,7 @@ private fun EmptyCart(onBrowse: () -> Unit) {
     CommerceStatePanel(
         title = stringResource(R.string.cart_empty),
         body = stringResource(R.string.cart_empty_body),
+        icon = painterResource(R.drawable.ic_account_cart),
         primaryActionLabel = stringResource(R.string.cart_continue_shopping),
         onPrimaryAction = onBrowse,
         primaryActionTestTag = CartTestTags.BROWSE,

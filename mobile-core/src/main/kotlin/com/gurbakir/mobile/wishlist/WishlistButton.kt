@@ -129,6 +129,7 @@ object WishlistTestTags {
     const val LOADING = "wishlist-loading"
     const val EMPTY = "wishlist-empty"
     const val BROWSE = "wishlist-browse"
+    const val CART = "wishlist-cart"
     const val STORAGE_ERROR = "wishlist-storage-error"
     const val PARTIAL_ERROR = "wishlist-partial-error"
     const val RETRY = "wishlist-retry"

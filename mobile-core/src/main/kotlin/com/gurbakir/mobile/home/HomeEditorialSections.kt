@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
@@ -73,15 +74,25 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.imageSection(
 internal fun androidx.compose.foundation.lazy.LazyListScope.videoSection(
     section: HomeRenderedSection.Video,
     actions: HomeActions,
-    playbackCoordinator: HomePlaybackCoordinator
+    playbackCoordinator: HomePlaybackCoordinator,
+    viewportHeight: Dp,
+    presentation: HomeScreenPresentation
 ) {
     item(key = section.stableId) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.compactDp.dp)
         ) {
-            HomeSectionHeading(section.title)
-            HomeVideoPlayer(section, playbackCoordinator)
+            HomeVideoPlayer(
+                section,
+                playbackCoordinator,
+                maxMediaHeight = if (presentation == HomeScreenPresentation.Standard) {
+                    viewportHeight * VIDEO_VIEWPORT_FRACTION
+                } else {
+                    Dp.Infinity
+                },
+                presentation = presentation
+            )
             section.target?.let { target ->
                 TextButton(
                     onClick = actions.targetAction(target),
@@ -110,3 +121,4 @@ private fun HomeActions.targetAction(target: RemoteHomeTarget): () -> Unit = whe
 
 private const val HOME_BANNER_ASPECT_RATIO = 16f / 9f
 private const val HOME_PHOTO_ASPECT_RATIO = 4f / 3f
+private const val VIDEO_VIEWPORT_FRACTION = 0.62f

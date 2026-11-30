@@ -12,4 +12,11 @@ class HomeVideoViewportTest {
         assertEquals(300.dp, homeVideoViewportHeight(200.dp, 720, 1080))
         assertEquals(220.dp, homeVideoViewportHeight(360.dp, 0, 1080))
     }
+
+    @Test
+    fun `a short content viewport bounds both portrait media and the fallback poster`() {
+        assertEquals(180.dp, homeVideoViewportHeight(360.dp, 720, 1080, maxMediaHeight = 180.dp))
+        assertEquals(180.dp, homeVideoViewportHeight(360.dp, 0, 0, maxMediaHeight = 180.dp))
+        assertEquals(48.dp, homeVideoViewportHeight(360.dp, 720, 1080, maxMediaHeight = 30.dp))
+    }
 }

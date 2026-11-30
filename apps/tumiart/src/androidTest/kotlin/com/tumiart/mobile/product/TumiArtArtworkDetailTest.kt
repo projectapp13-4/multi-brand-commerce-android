@@ -88,7 +88,7 @@ class TumiArtArtworkDetailTest {
     }
 
     @Test
-    fun galleryPreservesSourcedDescriptionParagraphsAndStandardKeepsItsPlainField() {
+    fun bothPresentationsPreserveSourcedDescriptionParagraphs() {
         val plain = "İlk paragraf.İkinci paragraf.GönderimKaynak açıklaması."
         val state = artworkState().let {
             it.copy(
@@ -109,7 +109,9 @@ class TumiArtArtworkDetailTest {
         show { ProductDetailScreen(state, artworkActions()) }
         rule.onNodeWithTag("product-detail-content")
             .performScrollToNode(hasTestTag("product-detail-description"))
-        rule.onNodeWithTag("product-detail-description").assertTextEquals(plain)
+        rule.onNodeWithTag("product-detail-description").assertTextEquals(
+            "İlk paragraf.\n\nİkinci paragraf.\n\nGönderim\n\nKaynak açıklaması."
+        )
     }
 
     @Test

@@ -34,19 +34,23 @@ internal fun HomeSectionSkeleton(tag: String) {
 }
 
 @Composable
-internal fun HomeSectionError(failure: HomeLoadFailure, onRetry: () -> Unit, tag: String, partial: Boolean = false) {
-    if (!partial) {
-        CommerceStatePanel(
-            title = stringResource(R.string.home_error_title),
-            body = stringResource(failure.messageResourceId()),
-            primaryActionLabel = if (failure.retryable) stringResource(R.string.retry) else null,
-            onPrimaryAction = if (failure.retryable) onRetry else null,
-            testTag = tag
-        )
-        return
-    }
+internal fun HomeSectionError(failure: HomeLoadFailure, onRetry: () -> Unit, onBrowse: () -> Unit) {
+    val browseLabel = stringResource(R.string.home_browse_categories)
+    CommerceStatePanel(
+        title = stringResource(R.string.home_error_title),
+        body = stringResource(failure.messageResourceId()),
+        primaryActionLabel = if (failure.retryable) stringResource(R.string.retry) else browseLabel,
+        onPrimaryAction = if (failure.retryable) onRetry else onBrowse,
+        secondaryActionLabel = browseLabel.takeIf { failure.retryable },
+        onSecondaryAction = onBrowse.takeIf { failure.retryable },
+        testTag = HomeTestTags.HOME_ERROR
+    )
+}
+
+@Composable
+internal fun HomePartialError(failure: HomeLoadFailure, onRetry: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().testTag(tag),
+        modifier = Modifier.fillMaxWidth().testTag(HomeTestTags.REFRESH_FAILURE),
         verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp)
     ) {
         Text(text = stringResource(R.string.home_error_partial), style = MaterialTheme.typography.bodyLarge)
@@ -59,13 +63,13 @@ internal fun HomeSectionError(failure: HomeLoadFailure, onRetry: () -> Unit, tag
 }
 
 @Composable
-internal fun HomeSlowLoadingPanel(onRetry: () -> Unit, tag: String) {
+internal fun HomeSlowLoadingPanel(onBrowse: () -> Unit) {
     CommerceStatePanel(
         title = stringResource(R.string.home_slow_loading_title),
-        body = stringResource(R.string.home_slow_loading_body),
-        primaryActionLabel = stringResource(R.string.retry),
-        onPrimaryAction = onRetry,
-        testTag = tag
+        body = stringResource(R.string.home_loading_browse_hint),
+        primaryActionLabel = stringResource(R.string.home_browse_categories),
+        onPrimaryAction = onBrowse,
+        testTag = HomeTestTags.SLOW_LOADING
     )
 }
 

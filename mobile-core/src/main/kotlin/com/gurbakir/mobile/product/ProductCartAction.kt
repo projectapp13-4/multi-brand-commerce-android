@@ -40,7 +40,8 @@ import com.gurbakir.mobile.home.localizedText
 internal fun ProductPurchaseBar(
     state: ProductDetailUiState,
     actions: ProductDetailActions,
-    includeNavigationBarInset: Boolean = true
+    includeNavigationBarInset: Boolean = true,
+    onChooseOption: (Int) -> Unit
 ) {
     val spacing = LocalBrandSpacing.current
     Surface(
@@ -73,7 +74,7 @@ internal fun ProductPurchaseBar(
                     verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
                 ) {
                     if (stackContent) {
-                        PurchaseSummary(state, Modifier.fillMaxWidth())
+                        PurchaseSummary(state, Modifier.fillMaxWidth(), onChooseOption)
                         AddToCartButton(state, actions, Modifier.fillMaxWidth())
                     } else {
                         Row(
@@ -81,7 +82,7 @@ internal fun ProductPurchaseBar(
                             horizontalArrangement = Arrangement.spacedBy(spacing.normalDp.dp),
                             verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                         ) {
-                            PurchaseSummary(state, Modifier.weight(1f))
+                            PurchaseSummary(state, Modifier.weight(1f), onChooseOption)
                             AddToCartButton(
                                 state,
                                 actions,
@@ -97,7 +98,7 @@ internal fun ProductPurchaseBar(
 }
 
 @Composable
-private fun PurchaseSummary(state: ProductDetailUiState, modifier: Modifier) {
+private fun PurchaseSummary(state: ProductDetailUiState, modifier: Modifier, onChooseOption: (Int) -> Unit) {
     val variant = state.selectedVariant
     if (variant?.availableForSale == true) {
         Text(
@@ -111,8 +112,9 @@ private fun PurchaseSummary(state: ProductDetailUiState, modifier: Modifier) {
         )
     } else {
         val missing = state.displayOptions.filter { it.name !in state.selectedOptions }
+        val soldOut = state.product?.variants?.none { it.availableForSale } == true
         val context = when {
-            state.product?.variants?.none { it.availableForSale } == true ->
+            soldOut ->
                 stringResource(R.string.product_sold_out)
 
             state.hasUnavailableSelection ->
@@ -122,12 +124,23 @@ private fun PurchaseSummary(state: ProductDetailUiState, modifier: Modifier) {
 
             else -> stringResource(R.string.product_choose_options)
         }
-        Text(
-            context,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = modifier.testTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
-        )
+        if (missing.isNotEmpty() && !soldOut && !state.hasUnavailableSelection) {
+            Button(
+                shape = MaterialTheme.shapes.small,
+                onClick = { onChooseOption(state.displayOptions.indexOf(missing.first())) },
+                modifier = modifier.heightIn(min = MINIMUM_TOUCH_TARGET_SIZE)
+                    .testTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
+            ) {
+                Text(context)
+            }
+        } else {
+            Text(
+                context,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = modifier.testTag(ProductDetailTestTags.PURCHASE_AVAILABILITY)
+            )
+        }
     }
 }
 

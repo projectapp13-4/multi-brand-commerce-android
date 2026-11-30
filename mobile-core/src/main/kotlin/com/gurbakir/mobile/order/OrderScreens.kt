@@ -3,6 +3,7 @@
 
 package com.gurbakir.mobile.order
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -18,6 +20,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -27,15 +30,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +59,7 @@ import com.gurbakir.account.CustomerTrackingInformation
 import com.gurbakir.foundation.ui.LocalBrandSpacing
 import com.gurbakir.mobile.core.R
 import com.gurbakir.mobile.localization.effectiveForegroundLocale
+import com.gurbakir.mobile.ui.CommerceStatePanel
 import com.gurbakir.mobile.ui.DestinationLevel
 import com.gurbakir.mobile.ui.DestinationScaffold
 import com.gurbakir.mobile.ui.LARGE_TEXT_FONT_SCALE
@@ -112,19 +119,18 @@ private fun OrderListContent(
                 .testTag(OrderListTestTags.CONTENT),
         contentPadding =
             padding.withDestinationSpacing(
-                horizontal = spacing.sectionDp.dp,
-                vertical = spacing.sectionDp.dp
+                horizontal = spacing.generousDp.dp,
+                vertical = spacing.generousDp.dp
             ),
         verticalArrangement = Arrangement.spacedBy(spacing.generousDp.dp)
     ) {
         item {
             Text(
-                text = stringResource(R.string.order_list_heading),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.semantics { heading() }
+                text = stringResource(R.string.order_privacy_explanation),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        item { Text(stringResource(R.string.order_privacy_explanation)) }
         if (state.busy) {
             item { LinearProgressIndicator(Modifier.fillMaxWidth().testTag(OrderListTestTags.PROGRESS)) }
         }
@@ -133,7 +139,7 @@ private fun OrderListContent(
         }
         if (state.orders.isNotEmpty()) {
             itemsIndexed(state.orders, key = { _, item -> item.routeId }) { index, item ->
-                OrderSummaryCard(
+                OrderSummaryRow(
                     content = item,
                     onOpen = { actions.onOpenOrder(item.routeId) },
                     modifier =
@@ -192,36 +198,38 @@ private fun LazyListScope.orderListFooter(state: OrderListUiState, actions: Orde
 
 @Composable
 private fun OrderEmpty(onSupport: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().testTag(OrderListTestTags.EMPTY)) {
-        Column(
-            modifier = Modifier.padding(LocalBrandSpacing.current.generousDp.dp),
-            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.compactDp.dp)
-        ) {
-            Text(stringResource(R.string.order_empty_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.order_empty_message))
-            TextButton(
-                onClick = onSupport,
-                modifier = Modifier.testTag(OrderListTestTags.EMPTY_SUPPORT)
-            ) {
-                Text(stringResource(R.string.order_support_action))
-            }
-        }
-    }
+    CommerceStatePanel(
+        title = stringResource(R.string.order_empty_title),
+        body = stringResource(R.string.order_empty_message),
+        icon = painterResource(R.drawable.ic_account_orders),
+        secondaryActionLabel = stringResource(R.string.order_support_action),
+        onSecondaryAction = onSupport,
+        secondaryActionTestTag = OrderListTestTags.EMPTY_SUPPORT,
+        testTag = OrderListTestTags.EMPTY
+    )
 }
 
 @Composable
-private fun OrderSummaryCard(content: OrderSummaryContent, onOpen: () -> Unit, modifier: Modifier = Modifier) {
+private fun OrderSummaryRow(content: OrderSummaryContent, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val order = content.order
     val locale = currentLocale()
-    Card(
-        modifier = modifier.fillMaxWidth().testTag(OrderListTestTags.card(content.routeId)),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-    ) {
+    val spacing = LocalBrandSpacing.current
+    val openLabel = stringResource(R.string.order_open_detail)
+    Column(modifier = modifier.fillMaxWidth().testTag(OrderListTestTags.card(content.routeId))) {
         Column(
-            modifier = Modifier.padding(LocalBrandSpacing.current.generousDp.dp),
-            verticalArrangement = Arrangement.spacedBy(LocalBrandSpacing.current.normalDp.dp)
+            modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = openLabel, onClick = onOpen)
+                .testTag(OrderListTestTags.open(content.routeId)).padding(vertical = spacing.normalDp.dp),
+            verticalArrangement = Arrangement.spacedBy(spacing.compactDp.dp)
         ) {
-            Text(order.name, style = MaterialTheme.typography.titleLarge)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(order.name, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Icon(
+                    painterResource(R.drawable.ic_chevron_right),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
             Text(
                 formattedDateOrUnavailable(order.processedAt, locale),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -241,15 +249,11 @@ private fun OrderSummaryCard(content: OrderSummaryContent, onOpen: () -> Unit, m
                 stringResource(
                     R.string.order_total_value,
                     formattedMoneyOrUnavailable(order.totalPrice, locale)
-                )
+                ),
+                style = MaterialTheme.typography.titleMedium
             )
-            Button(
-                onClick = onOpen,
-                modifier = Modifier.fillMaxWidth().testTag(OrderListTestTags.open(content.routeId))
-            ) {
-                Text(stringResource(R.string.order_open_detail))
-            }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

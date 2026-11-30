@@ -154,6 +154,7 @@ class CartScreenTest {
         val line = line(quantity = 2, CartQuantityRule(minimum = 2, maximum = 4, increment = 2))
         var increased: CartLine? = null
         var removed: SensitiveCartLineId? = null
+        var opened: String? = null
         setCartContent {
             CartScreen(
                 state = activeState(line),
@@ -161,11 +162,12 @@ class CartScreenTest {
                     actions(
                         increase = { increased = it },
                         remove = { removed = it }
-                    )
+                    ).copy(onOpenProduct = { opened = it })
             )
         }
 
         composeRule.onNodeWithTag(CartTestTags.line(line.productId)).assertIsDisplayed()
+        composeRule.onNodeWithText(line.productTitle).performClick()
         composeRule
             .onNodeWithTag(CartTestTags.increase(line.productId))
             .performScrollTo()
@@ -179,6 +181,7 @@ class CartScreenTest {
 
         assertEquals(line, increased)
         assertEquals(line.id, removed)
+        assertEquals(line.productId, opened)
     }
 
     @Test
